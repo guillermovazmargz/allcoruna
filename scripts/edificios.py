@@ -1,6 +1,6 @@
 """Convierte los GML de edificios del Catastro (INSPIRE BU) a GeoJSONSeq en WGS84.
 
-Uso: python edificios.py carpeta_con_gml salida.geojsonl
+Uso: python edificios.py carpeta_con_gml salida.geojsonl [viviendas.csv]
 Por cada edificio guarda: ref (referencia catastral), anio (año de construcción),
 uso, viv (viviendas), plantas (máximo de plantas sobre rasante de sus partes), mun.
 Sin dependencias: la proyección UTM 29N -> WGS84 se calcula aquí.
@@ -58,9 +58,10 @@ def plantas_por_edificio(carpeta):
                 el.clear()
     return res
 
-def main(carpeta, salida):
+def main(carpeta, salida, viviendas=None):
     plantas = plantas_por_edificio(carpeta)
     total = 0
+    fviv = open(viviendas, 'a', encoding='utf-8') if viviendas else None
     with open(salida, 'a', encoding='utf-8') as out:
         for f in glob.glob(os.path.join(carpeta, '*building.gml')):
             mun = re.search(r'BU\.(\d+)\.building', f).group(1)
@@ -87,7 +88,13 @@ def main(carpeta, salida):
                 props = {'ref': ref, 'anio': anio, 'uso': uso, 'viv': viv, 'plantas': plantas.get(ref), 'mun': mun}
                 out.write(json.dumps({'type': 'Feature', 'properties': props, 'geometry': geom}, separators=(',', ':')) + '\n')
                 total += 1
+                if fviv and viv:
+                    # Punto representativo (media del anillo exterior) y número de viviendas, para medir accesibilidad.
+                    a0 = polis[0][0]
+                    fviv.write(f"{sum(p[0] for p in a0) / len(a0):.6f},{sum(p[1] for p in a0) / len(a0):.6f},{viv}\n")
+    if fviv:
+        fviv.close()
     print(f'{carpeta}: {total} edificios', flush=True)
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

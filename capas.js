@@ -119,10 +119,49 @@ window.CAPAS = [
 
   // ---------- Sociedad ----------
   {
-    id: 'renta', nombre: 'Secciones censales · población y renta', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
+    id: 'renta', nombre: 'Secciones censales · población, renta y transporte', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
     tipo: 'renta', url: 'data/secciones.geojson',
     opciones: { opacity: 0.75 },
     fuente: 'INE · Atlas de Distribución de Renta de los Hogares (renta, demografía y fuentes de ingreso) + contornos de secciones censales', licencia: 'Uso libre citando al INE'
+  },
+
+  // ---------- Movilidad ----------
+  {
+    id: 'bus_urb', nombre: 'Bus urbano · líneas de Tranvías', grupo: 'Movilidad', overlay: true,
+    tipo: 'geojson', estilo: 'bus', filtro: 'urbano', url: 'data/bus_lineas.geojson',
+    opciones: { opacity: 0.85 },
+    fuente: 'OpenStreetMap · rutas de bus (actualizado cada semana)', licencia: 'ODbL'
+  },
+  {
+    id: 'bus_met', nombre: 'Bus metropolitano · líneas', grupo: 'Movilidad', overlay: true,
+    tipo: 'geojson', estilo: 'bus', filtro: 'metro', url: 'data/bus_lineas.geojson',
+    opciones: { opacity: 0.8 },
+    fuente: 'OpenStreetMap · rutas de bus (actualizado cada semana)', licencia: 'ODbL'
+  },
+  {
+    id: 'paradas', nombre: 'Paradas de bus', grupo: 'Movilidad', overlay: true,
+    tipo: 'geojson', estilo: 'parada', url: 'data/paradas.geojson',
+    opciones: { opacity: 1, minZoom: 15 },
+    fuente: 'OpenStreetMap · paradas de bus', licencia: 'ODbL'
+  },
+  {
+    id: 'tren', nombre: 'Estaciones de tren', grupo: 'Movilidad', overlay: true,
+    tipo: 'geojson', estilo: 'tren', url: 'data/tren.geojson',
+    opciones: { opacity: 1 },
+    fuente: 'OpenStreetMap · estaciones y apeaderos', licencia: 'ODbL'
+  },
+  {
+    id: 'bici', nombre: 'BiciCoruña · bicis libres ahora', grupo: 'Movilidad', overlay: true, leyenda: 'bici',
+    tipo: 'gbfs', url: 'https://acoruna.publicbikesystem.net/customer/gbfs/v2/gl/',
+    opciones: { opacity: 1 },
+    fuente: 'BiciCoruña · datos abiertos GBFS en tiempo real', licencia: 'Datos abiertos del Concello da Coruña'
+  },
+  {
+    id: 'ciclo', nombre: 'A Coruña · Red ciclable', grupo: 'Movilidad', overlay: true,
+    tipo: 'arcgis', capas: '4,5,6,7,8', consulta: false,
+    url: 'https://ide.coruna.gal/server/rest/services/Publica/MOV_WMS_REDCICLABLEEXISTENTE/MapServer',
+    opciones: { opacity: 0.9, maxZoom: 20 },
+    fuente: 'Concello da Coruña · IDE, red ciclable existente y en ejecución', licencia: 'Datos abiertos del Concello da Coruña'
   },
 
   // ---------- Territorio ----------
@@ -191,7 +230,10 @@ window.IND = {
   fpen: { n: 'Ingresos por pensiones', g: 'Fuentes de ingreso', u: '%' },
   fdes: { n: 'Ingresos por prestaciones de desempleo', g: 'Fuentes de ingreso', u: '%' },
   fotp: { n: 'Ingresos por otras prestaciones', g: 'Fuentes de ingreso', u: '%' },
-  foti: { n: 'Otros ingresos (capital, actividad…)', g: 'Fuentes de ingreso', u: '%' }
+  foti: { n: 'Otros ingresos (capital, actividad…)', g: 'Fuentes de ingreso', u: '%' },
+  cob_bus: { n: 'Viviendas a menos de 300 m de una parada de bus', g: 'Transporte público', u: '%' },
+  cob_urb: { n: 'Viviendas a menos de 300 m de una parada de bus urbano', g: 'Transporte público', u: '%' },
+  cob_tren:{ n: 'Viviendas a menos de 800 m de una estación de tren', g: 'Transporte público', u: '%' }
 };
 window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
 

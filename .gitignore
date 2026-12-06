@@ -1,2 +1,4 @@
 data/*.pmtiles
 data/*.geojson
+data/*.csv
+data/*.json

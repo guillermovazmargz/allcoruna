@@ -40,8 +40,10 @@ jobs:
         if: ${{ !inputs.regenerar }}
         uses: actions/cache/restore@v4
         with:
-          path: data/edificios.pmtiles
-          key: edificios-v1-${{ hashFiles('scripts/edificios.py') }}
+          path: |
+            data/edificios.pmtiles
+            data/viviendas.csv
+          key: edificios-v2-${{ hashFiles('scripts/edificios.py') }}
 
       - name: Instalar tippecanoe
         if: steps.cache.outputs.cache-hit != 'true'
@@ -59,7 +61,7 @@ jobs:
             cod=${c%%-*}
             curl -sSfL --retry 3 -o /tmp/bu/$cod.zip "https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/15/$c/A.ES.SDGC.BU.$cod.zip"
             mkdir -p /tmp/bu/$cod && unzip -q -o /tmp/bu/$cod.zip -d /tmp/bu/$cod
-            python3 scripts/edificios.py /tmp/bu/$cod /tmp/bu/edificios.geojsonl
+            python3 scripts/edificios.py /tmp/bu/$cod /tmp/bu/edificios.geojsonl data/viviendas.csv
             rm -rf /tmp/bu/$cod /tmp/bu/$cod.zip
           done
           wc -l /tmp/bu/edificios.geojsonl
@@ -76,8 +78,10 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: data/edificios.pmtiles
-          key: edificios-v1-${{ hashFiles('scripts/edificios.py') }}
+          path: |
+            data/edificios.pmtiles
+            data/viviendas.csv
+          key: edificios-v2-${{ hashFiles('scripts/edificios.py') }}
         continue-on-error: true
 
       - name: Recuperar secciones censales de la caché
@@ -109,6 +113,46 @@ jobs:
           path: data/secciones.geojson
           key: secciones-${{ hashFiles('scripts/secciones.py') }}
         continue-on-error: true
+
+      # Transporte público (OpenStreetMap): se renueva cada semana o al cambiar el script.
+      - name: Semana actual
+        run: echo "SEMANA=$(date +%G-%V)" >> "$GITHUB_ENV"
+
+      - name: Recuperar movilidad de la caché
+        id: cache_mov
+        if: ${{ !inputs.regenerar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/bus_lineas.geojson
+            data/paradas.geojson
+            data/tren.geojson
+            data/cobertura.json
+          key: movilidad-${{ hashFiles('scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+
+      - name: Transporte público y accesibilidad por sección
+        id: mov
+        if: steps.cache_mov.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install -q pyproj shapely
+          python3 scripts/movilidad.py data/
+          ls -la data/
+
+      - name: Guardar movilidad en la caché
+        if: steps.cache_mov.outputs.cache-hit != 'true' && steps.mov.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/bus_lineas.geojson
+            data/paradas.geojson
+            data/tren.geojson
+            data/cobertura.json
+          key: movilidad-${{ hashFiles('scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+        continue-on-error: true
+
+      - name: Quitar ficheros intermedios
+        run: rm -f data/viviendas.csv
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
