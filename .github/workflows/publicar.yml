@@ -80,16 +80,16 @@ jobs:
           key: edificios-v1-${{ hashFiles('scripts/edificios.py') }}
         continue-on-error: true
 
-      - name: Recuperar renta de la caché
-        id: cache_renta
+      - name: Recuperar secciones censales de la caché
+        id: cache_secc
         if: ${{ !inputs.regenerar }}
         uses: actions/cache/restore@v4
         with:
-          path: data/renta.geojson
-          key: renta-${{ hashFiles('scripts/renta.py') }}
+          path: data/secciones.geojson
+          key: secciones-${{ hashFiles('scripts/secciones.py') }}
 
-      - name: Renta por sección censal (INE)
-        if: steps.cache_renta.outputs.cache-hit != 'true'
+      - name: Secciones censales con indicadores del INE
+        if: steps.cache_secc.outputs.cache-hit != 'true'
         run: |
           pip install -q pyshp pyproj shapely
           mkdir -p data
@@ -99,15 +99,15 @@ jobs:
           openssl x509 -inform DER -in /tmp/accomp.der -out /tmp/fnmt-accomp.crt
           sudo cp /tmp/fnmt-accomp.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates
           curl -sSfL --retry 3 -o /tmp/seccionado.zip https://www.ine.es/prodyser/cartografia/seccionado_2024.zip
-          python3 scripts/renta.py /tmp/seccionado.zip data/renta.geojson
+          python3 scripts/secciones.py /tmp/seccionado.zip data/secciones.geojson
           ls -la data/
 
-      - name: Guardar renta en la caché
-        if: steps.cache_renta.outputs.cache-hit != 'true'
+      - name: Guardar secciones censales en la caché
+        if: steps.cache_secc.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: data/renta.geojson
-          key: renta-${{ hashFiles('scripts/renta.py') }}
+          path: data/secciones.geojson
+          key: secciones-${{ hashFiles('scripts/secciones.py') }}
         continue-on-error: true
 
       - uses: actions/configure-pages@v5

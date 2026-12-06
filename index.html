@@ -180,8 +180,9 @@ const hacer = (c, pane) => {
   return c.tipo === 'wms' ? L.tileLayer.wms(c.url, o) : L.tileLayer(c.url, o);
 };
 // ---------- Renta por sección censal ----------
-const eur = v => v == null ? 's/d' : Math.round(v).toLocaleString('es-ES') + ' €';
-let indRenta = leer('ac_ind_renta', 'rnp'), cortes = [], rentaFeats = [], ultimaSeccion = null, opRenta = 0.75;
+const fmt = (v, u) => v == null ? 's/d' : (u === 'km²' ? v.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : u === '%' || u === 'años' || u === 'pers.' ? v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-ES')) + (u === '%' ? ' %' : ' ' + u);
+const eur = v => fmt(v, IND[indRenta].u);
+let anioSecc = '', indRenta = leer('ac_ind_renta', 'rnp'); if (!IND[indRenta]) indRenta = 'rnp'; let cortes = [], rentaFeats = [], ultimaSeccion = null, opRenta = 0.75;
 const colorRenta = v => { if (v == null) return '#c3c9cf'; let i = 0; while (i < cortes.length && v > cortes[i]) i++; return RAMPA_RENTA[i]; };
 const calcCortes = () => {
   const vs = rentaFeats.map(f => f.properties[indRenta]).filter(v => v != null).sort((a, b) => a - b);
@@ -201,7 +202,7 @@ function capaRenta(c, o) {
     style: estilo,
     onEachFeature: (f, l) => {
       const p = f.properties;
-      l.bindTooltip(() => `<b>${esc(p.mun)}</b> · distrito ${esc(p.dist)}, sección ${esc(p.sec)}<br>${esc(RENTA[indRenta])}: <b>${eur(p[indRenta])}</b>`, { sticky: true });
+      l.bindTooltip(() => `<b>${esc(p.mun)}</b> · distrito ${esc(p.dist)}, sección ${esc(p.sec)}<br>${esc(IND[indRenta].n)}: <b>${eur(p[indRenta])}</b>`, { sticky: true });
       l.on('click', () => { ultimaSeccion = { p, t: Date.now() }; });
       l.on('mouseover', () => l.setStyle({ weight: 2.5, color: '#e4572e' }));
       l.on('mouseout', () => l.setStyle({ weight: 0.8, color: '#ffffff' }));
@@ -210,7 +211,7 @@ function capaRenta(c, o) {
   capa.setOpacity = op => { opRenta = op; capa.setStyle(estilo); return capa; };
   capa.restyle = () => capa.setStyle(estilo);
   fetch(c.url).then(r => r.json()).then(g => {
-    rentaFeats = g.features; calcCortes(); capa.addData(g); leyendaRenta();
+    rentaFeats = g.features; anioSecc = g.anio || ''; calcCortes(); capa.addData(g); leyendaRenta();
     const a = document.getElementById('anioRenta'); if (a) a.textContent = 'Datos de ' + (g.anio || '');
   }).catch(() => { const el = document.getElementById('leyRenta'); if (el) el.textContent = 'No se pudieron cargar los datos.'; });
   return capa;
@@ -219,8 +220,8 @@ const fichaRenta = p => {
   const v = p[indRenta];
   const orden = arr => arr.map(f => f.properties[indRenta]).filter(x => x != null).sort((a, b) => b - a);
   const todas = orden(rentaFeats), mun = orden(rentaFeats.filter(f => f.properties.mun === p.mun));
-  const pos = v == null ? '' : `<div class="rank">Puesto <b>${todas.indexOf(v) + 1}</b> de ${todas.length} en As Mariñas · <b>${mun.indexOf(v) + 1}</b> de ${mun.length} en ${esc(p.mun)}<br><small>según ${esc(RENTA[indRenta].toLowerCase())}</small></div>`;
-  return `<div style="margin-top:4px">Sección <b>${esc(p.dist)}-${esc(p.sec)}</b> · ${esc(p.mun)}</div>${pos}<dl>${Object.entries(RENTA).map(([k, n]) => `<dt>${esc(n)}</dt><dd>${eur(p[k])}</dd>`).join('')}</dl><small>INE · ADRH ${esc(p.anio ?? '')}, euros al año</small>`;
+  const pos = v == null ? '' : `<div class="rank">Puesto <b>${todas.indexOf(v) + 1}</b> de ${todas.length} en As Mariñas · <b>${mun.indexOf(v) + 1}</b> de ${mun.length} en ${esc(p.mun)}<br><small>de mayor a menor ${esc(IND[indRenta].n.toLowerCase())}</small></div>`;
+  return `<div style="margin-top:4px">Sección <b>${esc(p.dist)}-${esc(p.sec)}</b> · ${esc(p.mun)}</div>${pos}${[...new Set(Object.values(IND).map(x => x.g))].map(g => `<div style="margin-top:6px;font-weight:600;color:#0d4f8a">${esc(g)}</div><dl style="margin-top:2px">${Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<dt>${esc(x.n)}</dt><dd>${fmt(p[k], x.u)}</dd>`).join('')}</dl>`).join('')}<small>INE · ADRH ${esc(anioSecc)} · renta en euros al año · ${fmt(p.km2, 'km²')}</small>`;
 };
 
 const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
@@ -253,7 +254,7 @@ $('#overlays').innerHTML = ov.map((c, i) => {
   return tit + `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
   <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
   <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small>
-  ${c.leyenda === 'renta' ? `<select id="indRenta" style="grid-column:2;margin-top:6px" aria-label="Indicador de renta">${Object.entries(RENTA).map(([k, n]) => `<option value="${k}" ${k === indRenta ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+  ${c.leyenda === 'renta' ? `<select id="indRenta" style="grid-column:2;margin-top:6px" aria-label="Indicador">${[...new Set(Object.values(IND).map(x => x.g))].map(g => `<optgroup label="${esc(g)}">${Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<option value="${k}" ${k === indRenta ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select>
   <div class="ley" id="leyRenta" style="grid-template-columns:1fr">Activa la capa para cargar los datos.</div><small id="anioRenta"></small>` : ''}
   ${c.leyenda === 'siotuga' ? `<details style="grid-column:2;font-size:12px;margin-top:4px"><summary style="cursor:pointer">Leyenda y planes vigentes</summary>
     <img alt="Leyenda de clases de suelo de SIOTUGA" style="display:block;margin:6px 0;background:#fff;border-radius:4px;padding:4px" src="https://siotuga.xunta.gal/siotuga/ws?codine=15075&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=${encodeURIComponent(SIOTUGA['15075'].clas[0])}&FORMAT=image/png&SLD_VERSION=1.1.0">

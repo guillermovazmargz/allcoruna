@@ -119,10 +119,10 @@ window.CAPAS = [
 
   // ---------- Sociedad ----------
   {
-    id: 'renta', nombre: 'Renta por sección censal', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
-    tipo: 'renta', url: 'data/renta.geojson',
+    id: 'renta', nombre: 'Secciones censales · población y renta', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
+    tipo: 'renta', url: 'data/secciones.geojson',
     opciones: { opacity: 0.75 },
-    fuente: 'INE · Atlas de Distribución de Renta de los Hogares + contornos de secciones censales', licencia: 'Uso libre citando al INE'
+    fuente: 'INE · Atlas de Distribución de Renta de los Hogares (renta, demografía y fuentes de ingreso) + contornos de secciones censales', licencia: 'Uso libre citando al INE'
   },
 
   // ---------- Territorio ----------
@@ -171,14 +171,27 @@ window.EDAD = [
 ];
 window.USOS = { residential: 'Residencial', agriculture: 'Agrario', industrial: 'Industrial', publicServices: 'Equipamiento público', retail: 'Comercial', office: 'Oficinas' };
 
-// Indicadores de renta (INE ADRH). Euros al año.
-window.RENTA = {
-  rnp: 'Renta neta media por persona',
-  rnh: 'Renta neta media por hogar',
-  muc: 'Renta media por unidad de consumo',
-  meduc: 'Mediana por unidad de consumo',
-  rbp: 'Renta bruta media por persona',
-  rbh: 'Renta bruta media por hogar'
+// Indicadores por sección censal (INE ADRH). g = grupo, u = unidad.
+window.IND = {
+  pob:  { n: 'Población', g: 'Población', u: 'hab' },
+  dens: { n: 'Densidad', g: 'Población', u: 'hab/km²' },
+  edad: { n: 'Edad media', g: 'Población', u: 'años' },
+  p18:  { n: 'Menores de 18 años', g: 'Población', u: '%' },
+  p65:  { n: 'Mayores de 65 años', g: 'Población', u: '%' },
+  pesp: { n: 'Población de nacionalidad española', g: 'Población', u: '%' },
+  hog:  { n: 'Tamaño medio del hogar', g: 'Población', u: 'pers.' },
+  unip: { n: 'Hogares unipersonales', g: 'Población', u: '%' },
+  rnp:  { n: 'Renta neta media por persona', g: 'Renta', u: '€' },
+  rnh:  { n: 'Renta neta media por hogar', g: 'Renta', u: '€' },
+  muc:  { n: 'Renta media por unidad de consumo', g: 'Renta', u: '€' },
+  meduc:{ n: 'Mediana por unidad de consumo', g: 'Renta', u: '€' },
+  rbp:  { n: 'Renta bruta media por persona', g: 'Renta', u: '€' },
+  rbh:  { n: 'Renta bruta media por hogar', g: 'Renta', u: '€' },
+  fsal: { n: 'Ingresos por salarios', g: 'Fuentes de ingreso', u: '%' },
+  fpen: { n: 'Ingresos por pensiones', g: 'Fuentes de ingreso', u: '%' },
+  fdes: { n: 'Ingresos por prestaciones de desempleo', g: 'Fuentes de ingreso', u: '%' },
+  fotp: { n: 'Ingresos por otras prestaciones', g: 'Fuentes de ingreso', u: '%' },
+  foti: { n: 'Otros ingresos (capital, actividad…)', g: 'Fuentes de ingreso', u: '%' }
 };
 window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
 
