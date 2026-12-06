@@ -37,7 +37,7 @@ def es_urbano(t):
     return 'tranv' in (t.get('operator', '') + t.get('network', '')).lower()
 
 def main(d):
-    rutas = overpass(f'[out:json][timeout:240];rel["type"="route"]["route"="bus"]({BBOX});out geom tags;')
+    rutas = overpass(f'[out:json][timeout:240];rel["type"="route"]["route"="bus"]({BBOX});out geom;')
     feats = []
     for r in rutas['elements']:
         t = r.get('tags', {})
