@@ -253,6 +253,8 @@ const colorRenta = v => { if (v == null) return '#c3c9cf'; let i = 0; while (i <
 const calcCortes = () => {
   const vs = rentaFeats.map(f => f.properties[indRenta]).filter(v => v != null).sort((a, b) => a - b);
   cortes = vs.length ? [1, 2, 3, 4, 5, 6].map(k => vs[Math.floor(k * vs.length / 7)]) : [];
+  // Si muchos valores se repiten (p. ej. 0 % o 100 % de cobertura), los cuantiles colapsan: usar intervalos iguales.
+  if (vs.length && new Set(cortes).size < 6) { const lo = vs[0], hi = vs[vs.length - 1]; cortes = [1, 2, 3, 4, 5, 6].map(k => +(lo + k * (hi - lo) / 7).toFixed(1)); }
 };
 function leyendaRenta() {
   const el = document.getElementById('leyRenta'); if (!el) return;
