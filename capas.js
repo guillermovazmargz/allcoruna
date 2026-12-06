@@ -73,34 +73,48 @@ window.CAPAS = [
 
   // ---------- Planeamiento: PXOM A Coruña 2013 (solo término municipal de A Coruña) ----------
   {
-    id: 'pxom_reg', nombre: 'Régimen del suelo (clase y categoría)', grupo: 'Planeamiento', overlay: true, consulta: true,
+    id: 'pxom_reg', nombre: 'A Coruña · Régimen del suelo', grupo: 'Planeamiento', overlay: true, consulta: true,
     tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_02REG/MapServer',
     opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
     fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
   },
   {
-    id: 'pxom_zon', nombre: 'Calificación y normas zonales', grupo: 'Planeamiento', overlay: true, consulta: true,
+    id: 'pxom_zon', nombre: 'A Coruña · Calificación y normas zonales', grupo: 'Planeamiento', overlay: true, consulta: true,
     tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_06ZON/MapServer',
     opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
     fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
   },
   {
-    id: 'pxom_ego', nombre: 'Estructura general y orgánica', grupo: 'Planeamiento', overlay: true, consulta: true,
+    id: 'pxom_ego', nombre: 'A Coruña · Estructura general y orgánica', grupo: 'Planeamiento', overlay: true, consulta: true,
     tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_01EGO/MapServer',
     opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
     fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
   },
   {
-    id: 'pxom_cat', nombre: 'Catálogo de patrimonio', grupo: 'Planeamiento', overlay: true, consulta: true,
+    id: 'pxom_cat', nombre: 'A Coruña · Catálogo de patrimonio', grupo: 'Planeamiento', overlay: true, consulta: true,
     tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_10CATAL/MapServer',
     opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
     fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
   },
   {
-    id: 'pxom_serv', nombre: 'Servidumbres', grupo: 'Planeamiento', overlay: true, consulta: true,
+    id: 'pxom_serv', nombre: 'A Coruña · Servidumbres', grupo: 'Planeamiento', overlay: true, consulta: true,
     tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_08SERV/MapServer',
     opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
     fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+
+  // ---------- Planeamiento del resto de concellos: SIOTUGA (Xunta de Galicia) ----------
+  {
+    id: 'siot_clas', nombre: 'Resto de concellos · Clasificación del suelo', grupo: 'Planeamiento', overlay: true, leyenda: 'siotuga',
+    tipo: 'siotuga', parte: 'clas',
+    opciones: { opacity: 0.7, minZoom: 11, maxZoom: 20 },
+    fuente: 'Xunta de Galicia · SIOTUGA, planeamiento vigente homogeneizado', licencia: 'Uso libre citando la fuente'
+  },
+  {
+    id: 'siot_pord', nombre: 'Resto de concellos · Planos de ordenación (escaneados)', grupo: 'Planeamiento', overlay: true,
+    tipo: 'siotuga', parte: 'pord',
+    opciones: { opacity: 0.85, minZoom: 13, maxZoom: 20 },
+    fuente: 'Xunta de Galicia · SIOTUGA, planos de ordenación aprobados', licencia: 'Uso libre citando la fuente'
   },
 
   // ---------- Sociedad ----------
@@ -167,3 +181,128 @@ window.RENTA = {
   rbh: 'Renta bruta media por hogar'
 };
 window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
+
+// Planeamiento vigente por concello en SIOTUGA (plan general + modificaciones posteriores).
+// Generado el 2026-12-06 a partir de los GetCapabilities de https://siotuga.xunta.gal/siotuga/ws?codine=XXXXX.
+// Si un concello aprueba un plan o una modificación nueva, hay que añadir aquí sus capas.
+window.SIOTUGA = {
+ "15005": {
+  "nombre": "Arteixo",
+  "plan": "NNSSPP 1995",
+  "clas": [
+   "_15005_NNSSPP_199503_AD_3CLAS_22209",
+   "_15005_MP_202005_AD_3CLAS_28305"
+  ],
+  "pord": [
+   "_15005_NNSSPP_199503_AD_PORD_02CL_22209",
+   "_15005_MP_202005_AD_PORD_02CL_28305"
+  ],
+  "docs": [
+   "NNSSPP 1995-03",
+   "MP 2020-05"
+  ]
+ },
+ "15031": {
+  "nombre": "Culleredo",
+  "plan": "PXOU 1987",
+  "clas": [
+   "_15031_PXOU_198707_AD_3CLAS_22310"
+  ],
+  "pord": [
+   "_15031_PXOU_198707_AD_PORD_02CL_22310"
+  ],
+  "docs": [
+   "PXOU 1987-07"
+  ]
+ },
+ "15017": {
+  "nombre": "Cambre",
+  "plan": "NNSSPP 1994",
+  "clas": [
+   "_15017_NNSSPP_199407_AD_3CLAS_22252",
+   "_15017_MP_202105_AD_3CLAS_28403",
+   "_15017_MP_202210_AD_3CLAS_28623"
+  ],
+  "pord": [
+   "_15017_NNSSPP_199407_AD_PORD_02CL_22252",
+   "_15017_MP_202105_AD_PORD_02CL_28403",
+   "_15017_MP_202210_AD_PORD_02CL_28623"
+  ],
+  "docs": [
+   "NNSSPP 1994-07",
+   "MP 2021-05",
+   "MP 2022-10"
+  ]
+ },
+ "15058": {
+  "nombre": "Oleiros",
+  "plan": "PXOM 2014",
+  "clas": [
+   "_15058_PXOM_201412_AD_3CLAS_27891",
+   "_15058_MP_201707_AD_3CLAS_28080",
+   "_15058_MP_202005_AD_3CLAS_28286"
+  ],
+  "pord": [
+   "_15058_PXOM_201412_AD_PORD_02CL_27891",
+   "_15058_MP_201707_AD_PORD_02CL_28080",
+   "_15058_MP_202005_AD_PORD_02CL_28286"
+  ],
+  "docs": [
+   "PXOM 2014-12",
+   "MP 2017-07",
+   "MP 2020-05"
+  ]
+ },
+ "15075": {
+  "nombre": "Sada",
+  "plan": "PXOM 2017",
+  "clas": [
+   "_15075_PXOM_201710_AD_3CLAS_28089"
+  ],
+  "pord": [
+   "_15075_PXOM_201710_AD_PORD_02CL_28089"
+  ],
+  "docs": [
+   "PXOM 2017-10"
+  ]
+ },
+ "15008": {
+  "nombre": "Bergondo",
+  "plan": "NNSSPP 1992",
+  "clas": [
+   "_15008_NNSSPP_199210_AD_3CLAS_23085"
+  ],
+  "pord": [
+   "_15008_NNSSPP_199210_AD_PORD_02CL_23085"
+  ],
+  "docs": [
+   "NNSSPP 1992-10"
+  ]
+ },
+ "15001": {
+  "nombre": "Abegondo",
+  "plan": "PXOM 2023",
+  "clas": [
+   "_15001_PXOM_202310_AD_3CLAS_28592"
+  ],
+  "pord": [
+   "_15001_PXOM_202310_AD_PORD_02CL_28592"
+  ],
+  "docs": [
+   "PXOM 2023-10"
+  ]
+ },
+ "15021": {
+  "nombre": "Carral",
+  "plan": "NNSSPP 1993",
+  "clas": [
+   "_15021_NNSSPP_199311_AD_3CLAS_22273"
+  ],
+  "pord": [
+   "_15021_NNSSPP_199311_AD_PORD_02CL_22273"
+  ],
+  "docs": [
+   "NNSSPP 1993-11"
+  ]
+ }
+};

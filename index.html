@@ -163,6 +163,14 @@ const colorEdad = a => { if (!a) return '#9aa5b1'; for (const e of EDAD) if (a <
 const hacer = (c, pane) => {
   const o = Object.assign({ attribution: c.fuente }, c.opciones, pane ? { pane } : {});
   if (c.tipo === 'renta') return capaRenta(c, o);
+  if (c.tipo === 'siotuga') {
+    // Un WMS por concello. SIOTUGA solo sirve EPSG:25829 y 4326: pedimos 4326 (la deformación dentro de cada tesela es despreciable).
+    const g = L.layerGroup(Object.entries(SIOTUGA).filter(([, v]) => v[c.parte].length).map(([cod, v]) =>
+      L.tileLayer.wms(`https://siotuga.xunta.gal/siotuga/ws?codine=${cod}`, Object.assign({}, o, {
+        layers: v[c.parte].join(','), format: 'image/png', transparent: true, version: '1.3.0', crs: L.CRS.EPSG4326 }))));
+    g.setOpacity = op => { g.eachLayer(l => l.setOpacity(op)); return g; };
+    return g;
+  }
   if (c.tipo === 'arcgis') return new CapaArcGIS(c.url, Object.assign(o, { tileSize: 512, zoomOffset: -1 }));
   if (c.tipo === 'pmtiles') return protomapsL.leafletLayer(Object.assign(o, {
     url: c.url, maxDataZoom: 16, backgroundColor: 'transparent',
@@ -241,12 +249,16 @@ const ov = CAPAS.filter(c => c.overlay);
 const estOv = Object.assign(Object.fromEntries(ov.map(c => [c.id, { on: !!c.activa, op: c.opciones.opacity ?? 1 }])), leer('ac_ov', {}));
 $('#overlays').innerHTML = ov.map((c, i) => {
   const s = estOv[c.id] || { on: false, op: 1 };
-  const tit = i === 0 || ov[i - 1].grupo !== c.grupo ? `<h2 style="margin-top:14px">${esc(c.grupo)}${c.grupo === 'Planeamiento' ? ' · PXOM A Coruña 2013' : ''}</h2>` : '';
+  const tit = i === 0 || ov[i - 1].grupo !== c.grupo ? `<h2 style="margin-top:14px">${esc(c.grupo)}</h2>` : '';
   return tit + `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
   <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
   <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small>
   ${c.leyenda === 'renta' ? `<select id="indRenta" style="grid-column:2;margin-top:6px" aria-label="Indicador de renta">${Object.entries(RENTA).map(([k, n]) => `<option value="${k}" ${k === indRenta ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
   <div class="ley" id="leyRenta" style="grid-template-columns:1fr">Activa la capa para cargar los datos.</div><small id="anioRenta"></small>` : ''}
+  ${c.leyenda === 'siotuga' ? `<details style="grid-column:2;font-size:12px;margin-top:4px"><summary style="cursor:pointer">Leyenda y planes vigentes</summary>
+    <img alt="Leyenda de clases de suelo de SIOTUGA" style="display:block;margin:6px 0;background:#fff;border-radius:4px;padding:4px" src="https://siotuga.xunta.gal/siotuga/ws?codine=15075&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=${encodeURIComponent(SIOTUGA['15075'].clas[0])}&FORMAT=image/png&SLD_VERSION=1.1.0">
+    ${Object.values(SIOTUGA).map(v => `<div><b>${esc(v.nombre)}</b>: ${esc(v.docs.join(' + '))}</div>`).join('')}
+    <div style="margin-top:4px">A Coruña tiene sus propios planos (PXOM 2013) en esta misma sección. Estado oficial: <a href="https://siotuga.xunta.gal/siotuga/urb" target="_blank" rel="noopener" style="color:inherit">SIOTUGA</a>.</div></details>` : ''}
   ${c.leyenda === 'edad' ? `<div class="ley">${EDAD.map(e => `<span><i style="background:${e.color}"></i>${esc(e.txt)}</span>`).join('')}<span><i style="background:#9aa5b1"></i>Sin dato</span></div>` : ''}</div>`;
 }).join('');
 const aplicarOv = id => {
