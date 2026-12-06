@@ -52,9 +52,10 @@ select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-ra
 #map{height:100%;background:#cfd8e0}
 .leaflet-container{font:14px Inter,sans-serif}
 .leaflet-popup-content{margin:12px 14px;min-width:220px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#fff;color:#0d1b2a}
 .pop b{font:700 15px Archivo,sans-serif}
-.pop a{display:block;margin-top:4px;color:var(--sea)}
-.pop textarea{width:100%;margin-top:8px;font:14px Inter,sans-serif;padding:6px;border-radius:6px;border:1px solid #c9d3dd;min-height:60px}
+.pop a{display:block;margin-top:4px;color:#0d4f8a}
+.pop textarea{width:100%;margin-top:8px;font:14px Inter,sans-serif;padding:6px;border-radius:6px;border:1px solid #c9d3dd;min-height:60px;background:#fff;color:#0d1b2a;color-scheme:light}
 .pop button{margin-top:6px;border:0;background:#e4572e;color:#fff;padding:8px 12px;border-radius:6px;font:600 13px Inter,sans-serif;cursor:pointer}
 #cortina{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);z-index:650;cursor:ew-resize;display:none;touch-action:none}
 #cortina::after{content:'⟷';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#0d2b45;border-radius:999px;width:34px;height:34px;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
@@ -105,7 +106,7 @@ select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-ra
   </div>
   <div id="pie"><span id="coords">—</span> · <span id="fuentes"></span></div>
 </aside>
-<div id="map"><div id="cortina" role="slider" aria-label="Cortina de comparación" tabindex="0"></div><div class="etq" id="etqI" style="left:10px"></div><div class="etq" id="etqD" style="right:10px"></div></div>
+<div id="map"><div id="cortina" role="slider" aria-label="Cortina de comparación" tabindex="0"></div><div class="etq" id="etqI" style="left:54px"></div><div class="etq" id="etqD" style="right:10px"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="capas.js"></script>

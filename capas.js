@@ -54,13 +54,13 @@ window.CAPAS = [
   {
     id: 'parcelas', nombre: 'Parcelas catastrales', grupo: 'Catastro', overlay: true,
     tipo: 'wms', url: 'https://ovc.catastro.meh.es/cartografia/INSPIRE/spadgcwms.aspx',
-    opciones: { layers: 'CP.CadastralParcel', format: 'image/png', transparent: true, minZoom: 15, maxZoom: 20 },
+    opciones: { layers: 'CP.CadastralParcel', format: 'image/png', transparent: true, tileSize: 512, zoomOffset: -1, minZoom: 15, maxZoom: 20 },
     fuente: 'Dirección General del Catastro · INSPIRE', licencia: 'Uso libre citando la fuente'
   },
   {
     id: 'edificios', nombre: 'Edificios catastrales', grupo: 'Catastro', overlay: true,
     tipo: 'wms', url: 'https://ovc.catastro.meh.es/cartografia/INSPIRE/spadgcwms.aspx',
-    opciones: { layers: 'BU.Building', format: 'image/png', transparent: true, minZoom: 15, maxZoom: 20 },
+    opciones: { layers: 'BU.Building', format: 'image/png', transparent: true, tileSize: 512, zoomOffset: -1, opacity: 0.6, minZoom: 15, maxZoom: 20 },
     fuente: 'Dirección General del Catastro · INSPIRE', licencia: 'Uso libre citando la fuente'
   },
 
