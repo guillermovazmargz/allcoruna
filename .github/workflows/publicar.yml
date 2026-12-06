@@ -1,0 +1,96 @@
+# Publica AllCoruña en GitHub Pages.
+# Los datos pesados (edificios del Catastro) se generan aquí, en la nube, y no se guardan en el repositorio.
+# Se reutilizan desde la caché mientras no cambie el script; para forzar la descarga de datos nuevos,
+# lanza el flujo a mano con «regenerar» activado.
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      regenerar:
+        description: 'Volver a descargar y procesar los datos del Catastro'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # Concellos del Consorcio As Mariñas (código del Catastro y carpeta del servicio ATOM)
+  CONCELLOS: >-
+    15900-A%20CORU%D1A 15005-ARTEIXO 15031-CULLEREDO 15017-CAMBRE 15059-OLEIROS
+    15076-SADA 15008-BERGONDO 15001-ABEGONDO 15021-CARRAL
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recuperar datos de la caché
+        id: cache
+        if: ${{ !inputs.regenerar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/edificios.pmtiles
+          key: edificios-${{ hashFiles('scripts/edificios.py', '.github/workflows/publicar.yml') }}
+
+      - name: Instalar tippecanoe
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq build-essential libsqlite3-dev zlib1g-dev
+          git clone --depth 1 https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -C /tmp/tippecanoe -j"$(nproc)" >/dev/null && sudo make -C /tmp/tippecanoe install >/dev/null
+          tippecanoe --version
+
+      - name: Descargar y convertir edificios del Catastro
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/bu data
+          for c in $CONCELLOS; do
+            cod=${c%%-*}
+            curl -sSfL --retry 3 -o /tmp/bu/$cod.zip "https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/15/$c/A.ES.SDGC.BU.$cod.zip"
+            mkdir -p /tmp/bu/$cod && unzip -q -o /tmp/bu/$cod.zip -d /tmp/bu/$cod
+            python3 scripts/edificios.py /tmp/bu/$cod /tmp/bu/edificios.geojsonl
+            rm -rf /tmp/bu/$cod /tmp/bu/$cod.zip
+          done
+          wc -l /tmp/bu/edificios.geojsonl
+
+      - name: Generar teselas vectoriales (PMTiles)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          tippecanoe -o data/edificios.pmtiles -l edificios -Z12 -z16 \
+            --drop-smallest-as-needed --extend-zooms-if-still-dropping \
+            --simplification=2 --force -P /tmp/bu/edificios.geojsonl
+          ls -la data/
+
+      - name: Guardar datos en la caché
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/edificios.pmtiles
+          key: edificios-${{ hashFiles('scripts/edificios.py', '.github/workflows/publicar.yml') }}
+        continue-on-error: true
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  desplegar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

@@ -64,6 +64,13 @@ window.CAPAS = [
     fuente: 'Dirección General del Catastro · INSPIRE', licencia: 'Uso libre citando la fuente'
   },
 
+  {
+    id: 'edad', nombre: 'Edad de la edificación', grupo: 'Catastro', overlay: true, leyenda: 'edad',
+    tipo: 'pmtiles', url: 'data/edificios.pmtiles',
+    opciones: { opacity: 0.85, minZoom: 12, maxZoom: 20 },
+    fuente: 'Catastro · INSPIRE Edificios (descarga por concello), procesado en GitHub Actions', licencia: 'Uso libre citando la fuente'
+  },
+
   // ---------- Territorio ----------
   {
     id: 'limites', nombre: 'Límites municipales', grupo: 'Territorio', overlay: true, activa: true,
@@ -97,3 +104,15 @@ window.CONCELLOS = [
   { n: 'Abegondo', c: [43.2135, -8.2875], z: 13 },
   { n: 'Carral', c: [43.2285, -8.3555], z: 13 }
 ];
+
+// Clases de año de construcción para la capa «Edad de la edificación».
+window.EDAD = [
+  { hasta: 1899, color: '#4a1942', txt: 'Antes de 1900' },
+  { hasta: 1939, color: '#8e2c50', txt: '1900–1939' },
+  { hasta: 1959, color: '#c8463d', txt: '1940–1959' },
+  { hasta: 1979, color: '#ec8a33', txt: '1960–1979' },
+  { hasta: 1999, color: '#f6cf4f', txt: '1980–1999' },
+  { hasta: 2009, color: '#7fcdbb', txt: '2000–2009' },
+  { hasta: 9999, color: '#2c7fb8', txt: 'Desde 2010' }
+];
+window.USOS = { residential: 'Residencial', agriculture: 'Agrario', industrial: 'Industrial', publicServices: 'Equipamiento público', retail: 'Comercial', office: 'Oficinas' };

@@ -36,6 +36,10 @@ h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
 .capa input[type=radio],.capa input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);margin:0}
 .capa small{grid-column:2;color:var(--soft);font-size:12px;line-height:1.3}
 .capa input[type=range]{grid-column:2;width:100%;accent-color:var(--sea);height:18px}
+
+.ley{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;margin-top:4px}
+.ley span{display:flex;align-items:center;gap:6px;white-space:nowrap}.ley i{width:12px;height:12px;border-radius:3px;flex:none}
+.pop dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600}
 select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{cursor:pointer;background:var(--chip);border-color:transparent}
@@ -109,6 +113,7 @@ select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-ra
 <div id="map"><div id="cortina" role="slider" aria-label="Cortina de comparación" tabindex="0"></div><div class="etq" id="etqI" style="left:54px"></div><div class="etq" id="etqD" style="right:10px"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"></script>
 <script src="capas.js"></script>
 <script>
 {
@@ -120,8 +125,14 @@ const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([43.335, -8.37], 12);
 map.createPane('derecha'); map.getPane('derecha').style.zIndex = 250;
 
+const colorEdad = a => { if (!a) return '#9aa5b1'; for (const e of EDAD) if (a <= e.hasta) return e.color; return '#9aa5b1'; };
 const hacer = (c, pane) => {
   const o = Object.assign({ attribution: c.fuente }, c.opciones, pane ? { pane } : {});
+  if (c.tipo === 'pmtiles') return protomapsL.leafletLayer(Object.assign(o, {
+    url: c.url, maxDataZoom: 16, backgroundColor: 'transparent',
+    paintRules: [{ dataLayer: 'edificios', symbolizer: new protomapsL.PolygonSymbolizer({
+      fill: (z, f) => colorEdad(f.props.anio), opacity: 1, stroke: 'rgba(0,0,0,.35)', width: (z) => z >= 16 ? 0.6 : 0 }) }],
+    labelRules: [] }));
   return c.tipo === 'wms' ? L.tileLayer.wms(c.url, o) : L.tileLayer(c.url, o);
 };
 const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
@@ -147,12 +158,13 @@ $('#bases').onchange = e => ponerFondo(e.target.value);
 
 // ---------- Superpuestas ----------
 const ov = CAPAS.filter(c => c.overlay);
-const estOv = leer('ac_ov', Object.fromEntries(ov.map(c => [c.id, { on: !!c.activa, op: c.opciones.opacity ?? 1 }])));
+const estOv = Object.assign(Object.fromEntries(ov.map(c => [c.id, { on: !!c.activa, op: c.opciones.opacity ?? 1 }])), leer('ac_ov', {}));
 $('#overlays').innerHTML = ov.map(c => {
   const s = estOv[c.id] || { on: false, op: 1 };
   return `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
   <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
-  <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small></div>`;
+  <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small>
+  ${c.leyenda === 'edad' ? `<div class="ley">${EDAD.map(e => `<span><i style="background:${e.color}"></i>${esc(e.txt)}</span>`).join('')}<span><i style="background:#9aa5b1"></i>Sin dato</span></div>` : ''}</div>`;
 }).join('');
 const aplicarOv = id => {
   const s = estOv[id] || (estOv[id] = { on: false, op: 1 }); const l = inst(id);
@@ -227,7 +239,22 @@ $('#notas').onclick = e => {
 const hoy = () => { const d = new Date(); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 map.on('click', e => {
   const { lat, lng } = e.latlng, la = lat.toFixed(6), lo = lng.toFixed(6);
-  const html = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>
+  let ed = '';
+  if (estOv.edad?.on && map.getZoom() >= 12) {
+    try {
+      for (const lista of inst('edad').queryTileFeaturesDebug(lng, lat).values()) {
+        const f = (lista || []).find(x => x.layerName === 'edificios' || x.feature); const p = f?.feature?.props;
+        if (p) {
+          const r = String(p.ref || '');
+          ed = `<dl><dt>Construido</dt><dd>${esc(p.anio ?? 's/d')}</dd><dt>Uso</dt><dd>${esc(USOS[p.uso] || p.uso || 's/d')}</dd>
+            <dt>Plantas</dt><dd>${esc(p.plantas ?? 's/d')}</dd><dt>Viviendas</dt><dd>${esc(p.viv ?? 's/d')}</dd></dl>
+            <a href="https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${encodeURIComponent(r.slice(0, 7))}&rc2=${encodeURIComponent(r.slice(7, 14))}" target="_blank" rel="noopener">Ficha en la Sede del Catastro (${esc(r)})</a>`;
+          break;
+        }
+      }
+    } catch (err) {}
+  }
+  const html = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>${ed}
     <a href="https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lo}&Coordenada_Y=${la}" target="_blank" rel="noopener">Referencia catastral de este punto</a>
     <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}" target="_blank" rel="noopener">Street View</a>
     <a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Google Maps</a>
