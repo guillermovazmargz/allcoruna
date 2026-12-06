@@ -93,6 +93,11 @@ jobs:
         run: |
           pip install -q pyshp pyproj shapely
           mkdir -p data
+          # www.ine.es no envía su certificado intermedio (FNMT «AC Componentes Informáticos»).
+          # Lo instalamos desde la FNMT; la verificación TLS sigue activa contra la raíz FNMT del sistema.
+          curl -sSfL --retry 3 -o /tmp/accomp.der http://www.cert.fnmt.es/certs/ACCOMP.crt
+          openssl x509 -inform DER -in /tmp/accomp.der -out /tmp/fnmt-accomp.crt
+          sudo cp /tmp/fnmt-accomp.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates
           curl -sSfL --retry 3 -o /tmp/seccionado.zip https://www.ine.es/prodyser/cartografia/seccionado_2024.zip
           python3 scripts/renta.py /tmp/seccionado.zip data/renta.geojson
           ls -la data/
