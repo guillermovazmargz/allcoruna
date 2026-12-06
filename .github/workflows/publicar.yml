@@ -151,6 +151,37 @@ jobs:
           key: movilidad-${{ hashFiles('scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
         continue-on-error: true
 
+      - name: Recuperar equipamientos de la caché
+        id: cache_eq
+        if: ${{ !inputs.regenerar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/equipamientos.geojson
+            data/zonas_verdes.geojson
+            data/proximidad.json
+          key: equipamientos-${{ hashFiles('scripts/equipamientos.py', 'scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+
+      - name: Equipamientos, zonas verdes y proximidad por sección
+        id: eq
+        if: steps.cache_eq.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install -q pyproj shapely
+          cd scripts && python3 equipamientos.py ../data/
+          ls -la ../data/
+
+      - name: Guardar equipamientos en la caché
+        if: steps.cache_eq.outputs.cache-hit != 'true' && steps.eq.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/equipamientos.geojson
+            data/zonas_verdes.geojson
+            data/proximidad.json
+          key: equipamientos-${{ hashFiles('scripts/equipamientos.py', 'scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+        continue-on-error: true
+
       - name: Quitar ficheros intermedios
         run: rm -f data/viviendas.csv
 

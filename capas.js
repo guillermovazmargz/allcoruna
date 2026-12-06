@@ -119,7 +119,7 @@ window.CAPAS = [
 
   // ---------- Sociedad ----------
   {
-    id: 'renta', nombre: 'Secciones censales · población, renta y transporte', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
+    id: 'renta', nombre: 'Secciones censales · población, renta, transporte y servicios', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
     tipo: 'renta', url: 'data/secciones.geojson',
     opciones: { opacity: 0.75 },
     fuente: 'INE · Atlas de Distribución de Renta de los Hogares (renta, demografía y fuentes de ingreso) + contornos de secciones censales', licencia: 'Uso libre citando al INE'
@@ -162,6 +162,20 @@ window.CAPAS = [
     url: 'https://ide.coruna.gal/server/rest/services/Publica/MOV_WMS_REDCICLABLEEXISTENTE/MapServer',
     opciones: { opacity: 0.9, maxZoom: 20 },
     fuente: 'Concello da Coruña · IDE, red ciclable existente y en ejecución', licencia: 'Datos abiertos del Concello da Coruña'
+  },
+
+  // ---------- Equipamientos ----------
+  {
+    id: 'equip', nombre: 'Equipamientos y servicios', grupo: 'Equipamientos', overlay: true, leyenda: 'equip',
+    tipo: 'geojson', estilo: 'equip', url: 'data/equipamientos.geojson',
+    opciones: { opacity: 1 },
+    fuente: 'OpenStreetMap · colegios, salud, farmacias, cultura, deporte, servicios sociales (actualizado cada semana)', licencia: 'ODbL'
+  },
+  {
+    id: 'verdes', nombre: 'Parques y zonas verdes públicas (≥ 0,5 ha)', grupo: 'Equipamientos', overlay: true,
+    tipo: 'geojson', estilo: 'verde', url: 'data/zonas_verdes.geojson',
+    opciones: { opacity: 0.8 },
+    fuente: 'OpenStreetMap · parques (leisure=park)', licencia: 'ODbL'
   },
 
   // ---------- Territorio ----------
@@ -233,7 +247,27 @@ window.IND = {
   foti: { n: 'Otros ingresos (capital, actividad…)', g: 'Fuentes de ingreso', u: '%' },
   cob_bus: { n: 'Viviendas a menos de 300 m de una parada de bus', g: 'Transporte público', u: '%' },
   cob_urb: { n: 'Viviendas a menos de 300 m de una parada de bus urbano', g: 'Transporte público', u: '%' },
-  cob_tren:{ n: 'Viviendas a menos de 800 m de una estación de tren', g: 'Transporte público', u: '%' }
+  cob_tren:{ n: 'Viviendas a menos de 800 m de una estación de tren', g: 'Transporte público', u: '%' },
+  px_n:    { n: 'Servicios básicos a mano (de 7)', g: 'Proximidad a servicios', u: 'de 7' },
+  px_inf:  { n: 'Viviendas a menos de 500 m de una escuela infantil', g: 'Proximidad a servicios', u: '%' },
+  px_esc:  { n: 'Viviendas a menos de 500 m de un colegio o instituto', g: 'Proximidad a servicios', u: '%' },
+  px_sal:  { n: 'Viviendas a menos de 1 km de un centro de salud u hospital', g: 'Proximidad a servicios', u: '%' },
+  px_far:  { n: 'Viviendas a menos de 500 m de una farmacia', g: 'Proximidad a servicios', u: '%' },
+  px_ver:  { n: 'Viviendas a menos de 300 m de un parque', g: 'Proximidad a servicios', u: '%' },
+  px_dep:  { n: 'Viviendas a menos de 1 km de una instalación deportiva', g: 'Proximidad a servicios', u: '%' },
+  px_cul:  { n: 'Viviendas a menos de 1 km de biblioteca o centro cívico', g: 'Proximidad a servicios', u: '%' }
+};
+// Categorías de equipamientos (scripts/equipamientos.py)
+window.EQUIP = {
+  educacion: { n: 'Colegios, institutos, universidad', color: '#377eb8' },
+  infantil:  { n: 'Escuelas infantiles', color: '#f781bf' },
+  salud:     { n: 'Centros de salud públicos y hospitales', color: '#e41a1c' },
+  clinica:   { n: 'Clínicas y consultas privadas', color: '#fb9a99' },
+  farmacia:  { n: 'Farmacias', color: '#00a19a' },
+  social:    { n: 'Residencias y servicios sociales', color: '#984ea3' },
+  cultura:   { n: 'Bibliotecas, centros cívicos, cultura', color: '#ff7f00' },
+  deporte:   { n: 'Instalaciones deportivas', color: '#a65628' },
+  mercado:   { n: 'Mercados', color: '#ffd92f' }
 };
 window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
 

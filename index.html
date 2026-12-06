@@ -188,6 +188,7 @@ const colorLinea = p => p.color && /^#?[0-9a-f]{3,6}$/i.test(p.color) ? (p.color
   : PALETA_BUS[[...String(p.ref)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 7) % PALETA_BUS.length];
 const cacheGeo = {};
 const leerGeo = url => cacheGeo[url] || (cacheGeo[url] = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }));
+const catsEquip = new Set(leer('ac_equip', Object.keys(EQUIP)));
 const lienzo = L.canvas({ padding: 0.5, tolerance: 4 });
 // Capa GeoJSON genérica (líneas de bus, paradas, estaciones). Con minZoom se oculta por debajo de ese zoom.
 function capaGeo(c, o) {
@@ -196,14 +197,18 @@ function capaGeo(c, o) {
   const estilo = f => linea
     ? (f.properties.urbano ? { color: colorLinea(f.properties), weight: 3, opacity: op } : { color: '#4a4a4a', weight: 2.2, dashArray: '6 4', opacity: op })
     : c.estilo === 'tren' ? { radius: 7, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: op, opacity: op }
+    : c.estilo === 'verde' ? { color: '#1b5e20', weight: 1, fillColor: '#43a047', fillOpacity: op * 0.55, opacity: op }
+    : c.estilo === 'equip' ? { radius: 5.5, color: '#fff', weight: 1.2, fillColor: (EQUIP[f.properties.cat] || {}).color || '#777', fillOpacity: op, opacity: op }
     : { radius: 4.5, color: '#fff', weight: 1.2, fillColor: f.properties.urbano ? '#d62728' : '#555', fillOpacity: op, opacity: op };
   const geo = L.geoJSON(null, {
     renderer: lienzo, style: estilo,
-    filter: f => !c.filtro || (c.filtro === 'urbano') === !!f.properties.urbano,
+    filter: f => c.estilo === 'equip' ? catsEquip.has(f.properties.cat) : !c.filtro || (c.filtro === 'urbano') === !!f.properties.urbano,
     pointToLayer: (f, ll) => L.circleMarker(ll, Object.assign({ renderer: lienzo, bubblingMouseEvents: false }, estilo(f))),
     onEachFeature: (f, l) => {
       const p = f.properties;
       if (linea) l.bindTooltip(`<b>${esc(p.ref || '')}</b> ${esc(p.nombre || '')}<br><small>${esc(p.operador || '')}</small>`, { sticky: true });
+      else if (c.estilo === 'verde') l.bindTooltip(`${esc(p.nombre || 'Parque')} · ${fmt(p.ha, 'ha')}`, { sticky: true });
+      else if (c.estilo === 'equip') l.bindPopup(`<div class="pop"><b>${esc(p.nombre || p.tipo)}</b><div>${esc(p.tipo)}</div>${p.operador ? `<div><small>Gestiona: ${esc(p.operador)}</small></div>` : ''}<a href="https://www.openstreetmap.org/${{ n: 'node', w: 'way', r: 'relation' }[p.osm[0]]}/${esc(p.osm.slice(1))}" target="_blank" rel="noopener">Ver o corregir en OpenStreetMap</a></div>`);
       else if (c.estilo === 'tren') l.bindPopup(`<div class="pop"><b>${esc(p.nombre || 'Estación')}</b><div>${esc(p.tipo)} de tren</div></div>`);
       else l.bindPopup(`<div class="pop"><b>${esc(p.nombre || 'Parada sin nombre')}</b><div>${p.urbano ? 'Bus urbano' : 'Bus interurbano'}</div>${p.lineas ? `<div style="margin-top:4px">Líneas: <b>${esc(p.lineas)}</b></div>` : ''}<small>OpenStreetMap: las líneas solo aparecen si la parada está en la ruta mapeada.</small></div>`);
     }
@@ -213,6 +218,7 @@ function capaGeo(c, o) {
   g.on('add', () => { map.on('zoomend', zoom); zoom(); });
   g.on('remove', () => map.off('zoomend', zoom));
   g.setOpacity = v => { op = v; geo.setStyle(estilo); return g; };
+  g.refiltrar = () => { geo.clearLayers(); leerGeo(c.url).then(d => geo.addData(d)); };
   leerGeo(c.url).then(d => { geo.addData(d); if (linea) geo.eachLayer(l => l.feature.properties.urbano && l.bringToFront()); })
     .catch(() => console.warn('Sin datos de movilidad:', c.url));
   return g;
@@ -246,7 +252,7 @@ function capaBici(c, o) {
   return g;
 }
 // ---------- Renta por sección censal ----------
-const fmt = (v, u) => v == null ? 's/d' : (u === 'km²' ? v.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : u === '%' || u === 'años' || u === 'pers.' ? v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-ES')) + (u === '%' ? ' %' : ' ' + u);
+const fmt = (v, u) => v == null ? 's/d' : (u === 'km²' ? v.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : u === '%' || u === 'años' || u === 'pers.' || u === 'de 7' ? v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-ES')) + (u === '%' ? ' %' : ' ' + u);
 const eur = v => fmt(v, IND[indRenta].u);
 let anioSecc = '', indRenta = leer('ac_ind_renta', 'rnp'); if (!IND[indRenta]) indRenta = 'rnp'; let cortes = [], rentaFeats = [], ultimaSeccion = null, opRenta = 0.75;
 const colorRenta = v => { if (v == null) return '#c3c9cf'; let i = 0; while (i < cortes.length && v > cortes[i]) i++; return RAMPA_RENTA[i]; };
@@ -278,8 +284,8 @@ function capaRenta(c, o) {
   });
   capa.setOpacity = op => { opRenta = op; capa.setStyle(estilo); return capa; };
   capa.restyle = () => capa.setStyle(estilo);
-  Promise.all([fetch(c.url).then(r => r.json()), fetch('data/cobertura.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))]).then(([g, cob]) => {
-    g.features.forEach(f => Object.assign(f.properties, cob[f.properties.cusec] || {}));
+  Promise.all([fetch(c.url).then(r => r.json()), ...['data/cobertura.json', 'data/proximidad.json'].map(u => fetch(u).then(r => r.ok ? r.json() : {}).catch(() => ({})))]).then(([g, ...extra]) => {
+    g.features.forEach(f => extra.forEach(x => Object.assign(f.properties, x[f.properties.cusec] || {})));
     rentaFeats = g.features; anioSecc = g.anio || ''; calcCortes(); capa.addData(g); leyendaRenta();
     const a = document.getElementById('anioRenta'); if (a) a.textContent = 'Datos de ' + (g.anio || '');
   }).catch(() => { const el = document.getElementById('leyRenta'); if (el) el.textContent = 'No se pudieron cargar los datos.'; });
@@ -290,7 +296,7 @@ const fichaRenta = p => {
   const orden = arr => arr.map(f => f.properties[indRenta]).filter(x => x != null).sort((a, b) => b - a);
   const todas = orden(rentaFeats), mun = orden(rentaFeats.filter(f => f.properties.mun === p.mun));
   const pos = v == null ? '' : `<div class="rank">Puesto <b>${todas.indexOf(v) + 1}</b> de ${todas.length} en As Mariñas · <b>${mun.indexOf(v) + 1}</b> de ${mun.length} en ${esc(p.mun)}<br><small>de mayor a menor ${esc(IND[indRenta].n.toLowerCase())}</small></div>`;
-  return `<div style="margin-top:4px">Sección <b>${esc(p.dist)}-${esc(p.sec)}</b> · ${esc(p.mun)}</div>${pos}${[...new Set(Object.values(IND).map(x => x.g))].map(g => `<div style="margin-top:6px;font-weight:600;color:#0d4f8a">${esc(g)}</div><dl style="margin-top:2px">${Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<dt>${esc(x.n)}</dt><dd>${fmt(p[k], x.u)}</dd>`).join('')}</dl>`).join('')}<small>INE · ADRH ${esc(anioSecc)} · renta en euros al año · ${fmt(p.km2, 'km²')}${p.viv_cat ? ` · transporte: ${p.viv_cat.toLocaleString('es-ES')} viviendas del Catastro, paradas de OpenStreetMap, distancia en línea recta` : ''}</small>`;
+  return `<div style="margin-top:4px">Sección <b>${esc(p.dist)}-${esc(p.sec)}</b> · ${esc(p.mun)}</div>${pos}${[...new Set(Object.values(IND).map(x => x.g))].map(g => `<div style="margin-top:6px;font-weight:600;color:#0d4f8a">${esc(g)}</div><dl style="margin-top:2px">${Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<dt>${esc(x.n)}</dt><dd>${fmt(p[k], x.u)}</dd>`).join('')}</dl>`).join('')}<small>INE · ADRH ${esc(anioSecc)} · renta en euros al año · ${fmt(p.km2, 'km²')}${p.viv_cat ? ` · transporte: ${p.viv_cat.toLocaleString('es-ES')} viviendas del Catastro, paradas y equipamientos de OpenStreetMap, distancia en línea recta` : ''}</small>`;
 };
 
 const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
@@ -329,6 +335,7 @@ $('#overlays').innerHTML = ov.map((c, i) => {
     <img alt="Leyenda de clases de suelo de SIOTUGA" style="display:block;margin:6px 0;background:#fff;border-radius:4px;padding:4px" src="https://siotuga.xunta.gal/siotuga/ws?codine=15075&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=${encodeURIComponent(SIOTUGA['15075'].clas[0])}&FORMAT=image/png&SLD_VERSION=1.1.0">
     ${Object.values(SIOTUGA).map(v => `<div><b>${esc(v.nombre)}</b>: ${esc(v.docs.join(' + '))}</div>`).join('')}
     <div style="margin-top:4px">A Coruña tiene sus propios planos (PXOM 2013) en esta misma sección. Estado oficial: <a href="https://siotuga.xunta.gal/siotuga/urb" target="_blank" rel="noopener" style="color:inherit">SIOTUGA</a>.</div></details>` : ''}
+  ${c.leyenda === 'equip' ? `<div class="ley" id="leyEquip" style="grid-template-columns:1fr">${Object.entries(EQUIP).map(([k, e]) => `<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-cat="${k}" ${catsEquip.has(k) ? 'checked' : ''} style="margin:0"><i style="background:${e.color};border-radius:50%"></i>${esc(e.n)}</label>`).join('')}</div>` : ''}
   ${c.leyenda === 'bici' ? `<div class="ley">${BICI_LEY.map(([col, t]) => `<span><i style="background:${col};border-radius:50%"></i>${t}</span>`).join('')}</div><small id="biciEst"></small>` : ''}
   ${c.leyenda === 'edad' ? `<div class="ley">${EDAD.map(e => `<span><i style="background:${e.color}"></i>${esc(e.txt)}</span>`).join('')}<span><i style="background:#9aa5b1"></i>Sin dato</span></div>` : ''}</div>`;
 }).join('');
@@ -338,6 +345,7 @@ const aplicarOv = id => {
 };
 $('#overlays').oninput = e => {
   const t = e.target;
+  if (t.dataset.cat) { t.checked ? catsEquip.add(t.dataset.cat) : catsEquip.delete(t.dataset.cat); guardar('ac_equip', [...catsEquip]); instancias.equip?.refiltrar(); return; }
   if (t.dataset.id) { (estOv[t.dataset.id] ||= { op: 1 }).on = t.checked; aplicarOv(t.dataset.id); }
   if (t.dataset.op) { (estOv[t.dataset.op] ||= { on: false }).op = +t.value; aplicarOv(t.dataset.op); }
 };

@@ -12,6 +12,7 @@ Distancias en línea recta (no por la red de calles). Necesita: pyproj, shapely.
 import csv, json, os, sys, time, urllib.parse, urllib.request
 from pyproj import Transformer
 from shapely.geometry import Point, shape
+from shapely.ops import transform as shp_transform
 from shapely.strtree import STRtree
 
 BBOX = '43.17,-8.62,43.43,-8.17'
@@ -92,14 +93,23 @@ def main(d):
     a_utm = Transformer.from_crs('EPSG:4326', 'EPSG:25829', always_xy=True).transform
     def pts(fs, filtro=lambda p: True):
         return [Point(a_utm(*f['geometry']['coordinates'])) for f in fs if filtro(f['properties'])]
-    capas = {'bus': (pts(paradas), 300), 'urb': (pts(paradas, lambda p: p['urbano']), 300), 'tren': (pts(tren), 800)}
-    arboles = {k: (STRtree(v[0]), v[1]) for k, v in capas.items() if v[0]}
-    print({k: len(v[0]) for k, v in capas.items()}, 'puntos para accesibilidad', flush=True)
+    cob = accesibilidad(d, {'cob_bus': (pts(paradas), 300), 'cob_urb': (pts(paradas, lambda p: p['urbano']), 300),
+                            'cob_tren': (pts(tren), 800)})
+    json.dump(cob, open(os.path.join(d, 'cobertura.json'), 'w', encoding='utf-8'), separators=(',', ':'))
+
+def accesibilidad(d, capas, media=None):
+    """% de viviendas de cada sección censal a menos de cierta distancia (en línea recta) de cada capa.
+
+    capas: {clave: (geometrías en EPSG:25829, distancia en m)}. Usa data/secciones.geojson y data/viviendas.csv.
+    Devuelve {cusec: {'viv_cat': viviendas, clave: %, ...}}; con media='clave' añade además el número medio
+    de capas que cada vivienda tiene a su alcance."""
+    a_utm = Transformer.from_crs('EPSG:4326', 'EPSG:25829', always_xy=True).transform
+    arboles = {k: (STRtree(g), dist) for k, (g, dist) in capas.items() if g}
+    print({k: len(g) for k, (g, _) in capas.items()}, 'elementos para accesibilidad', flush=True)
     secc = json.load(open(os.path.join(d, 'secciones.geojson'), encoding='utf-8'))['features']
-    from shapely.ops import transform as tr
-    polis = [tr(a_utm, shape(f['geometry'])) for f in secc]
+    polis = [shp_transform(a_utm, shape(f['geometry'])) for f in secc]
     arbol_secc = STRtree(polis)
-    acum = {f['properties']['cusec']: {'viv': 0, 'bus': 0, 'urb': 0, 'tren': 0} for f in secc}
+    acum = {f['properties']['cusec']: dict.fromkeys(['viv', '_n', *capas], 0) for f in secc}
     with open(os.path.join(d, 'viviendas.csv'), encoding='utf-8') as fh:
         for lon, lat, viv in csv.reader(fh):
             pt = Point(a_utm(float(lon), float(lat))); viv = int(viv)
@@ -110,13 +120,18 @@ def main(d):
             a['viv'] += viv
             for k, (arbol, dist) in arboles.items():
                 if len(arbol.query(pt, predicate='dwithin', distance=dist)):
-                    a[k] += viv
-    cob = {c: {'viv_cat': a['viv'], 'cob_bus': round(100 * a['bus'] / a['viv'], 1), 'cob_urb': round(100 * a['urb'] / a['viv'], 1),
-               'cob_tren': round(100 * a['tren'] / a['viv'], 1)} for c, a in acum.items() if a['viv']}
-    json.dump(cob, open(os.path.join(d, 'cobertura.json'), 'w', encoding='utf-8'), separators=(',', ':'))
-    tot = sum(a['viv'] for a in acum.values())
-    print(f"Cobertura: {len(cob)} secciones; viviendas a <300 m de bus {100 * sum(a['bus'] for a in acum.values()) / tot:.1f} %, "
-          f"a <800 m de tren {100 * sum(a['tren'] for a in acum.values()) / tot:.1f} %", flush=True)
+                    a[k] += viv; a['_n'] += viv
+    res = {}
+    for c, a in acum.items():
+        if not a['viv']:
+            continue
+        r = res[c] = {'viv_cat': a['viv']}
+        r.update({k: round(100 * a[k] / a['viv'], 1) for k in capas})
+        if media:
+            r[media] = round(a['_n'] / a['viv'], 1)
+    tot = sum(a['viv'] for a in acum.values()) or 1
+    print(f'{len(res)} secciones;', ', '.join(f"{k} {100 * sum(a[k] for a in acum.values()) / tot:.1f} %" for k in capas), flush=True)
+    return res
 
 if __name__ == '__main__':
     main(sys.argv[1])
