@@ -15,18 +15,22 @@ from shapely.geometry import Point, shape
 from shapely.strtree import STRtree
 
 BBOX = '43.17,-8.62,43.43,-8.17'
-OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
+            'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']
 UA = {'User-Agent': 'allcoruna-atlas (GitHub Actions)'}
 
 def overpass(q):
-    for intento in range(4):
+    for intento in range(5):
         for url in OVERPASS:
             try:
                 req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers=UA)
-                return json.load(urllib.request.urlopen(req, timeout=300))
+                d = json.load(urllib.request.urlopen(req, timeout=300))
+                if 'error' in d.get('remark', '').lower():   # respuesta cortada por tiempo o memoria
+                    raise RuntimeError(d['remark'])
+                return d
             except Exception as e:
                 print('Overpass falló:', url, e, flush=True)
-        time.sleep(30)
+        time.sleep(20 * 2 ** intento)
     raise SystemExit('Overpass no responde')
 
 def es_urbano(t):
@@ -49,7 +53,7 @@ def main(d):
     print(len(feats), 'rutas de bus', flush=True)
 
     # Paradas: con qué rutas (urbanas o no) están relacionadas
-    pq = overpass(f'[out:json][timeout:240];(node["highway"="bus_stop"]({BBOX});node["public_transport"="platform"]["bus"="yes"]({BBOX}););out tags;')
+    pq = overpass(f'[out:json][timeout:240];(node["highway"="bus_stop"]({BBOX});node["public_transport"="platform"]["bus"="yes"]({BBOX}););out body;')
     urb_nodos, lineas_nodo = set(), {}
     for r in rutas['elements']:
         t = r.get('tags', {})
@@ -69,7 +73,7 @@ def main(d):
     json.dump({'type': 'FeatureCollection', 'features': paradas}, open(os.path.join(d, 'paradas.geojson'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(len(paradas), 'paradas,', sum(p['properties']['urbano'] for p in paradas), 'de bus urbano', flush=True)
 
-    tq = overpass(f'[out:json][timeout:120];(node["railway"~"^(station|halt)$"]({BBOX});node["public_transport"="station"]["train"="yes"]({BBOX}););out tags;')
+    tq = overpass(f'[out:json][timeout:120];(node["railway"~"^(station|halt)$"]({BBOX});node["public_transport"="station"]["train"="yes"]({BBOX}););out body;')
     tren, vistos = [], set()
     for n in tq['elements']:
         t = n.get('tags', {})
