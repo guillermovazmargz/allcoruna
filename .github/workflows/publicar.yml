@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data/edificios.pmtiles
-          key: edificios-${{ hashFiles('scripts/edificios.py', '.github/workflows/publicar.yml') }}
+          key: edificios-v1-${{ hashFiles('scripts/edificios.py') }}
 
       - name: Instalar tippecanoe
         if: steps.cache.outputs.cache-hit != 'true'
@@ -77,7 +77,32 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: data/edificios.pmtiles
-          key: edificios-${{ hashFiles('scripts/edificios.py', '.github/workflows/publicar.yml') }}
+          key: edificios-v1-${{ hashFiles('scripts/edificios.py') }}
+        continue-on-error: true
+
+      - name: Recuperar renta de la caché
+        id: cache_renta
+        if: ${{ !inputs.regenerar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/renta.geojson
+          key: renta-${{ hashFiles('scripts/renta.py') }}
+
+      - name: Renta por sección censal (INE)
+        if: steps.cache_renta.outputs.cache-hit != 'true'
+        run: |
+          pip install -q pyshp pyproj shapely
+          mkdir -p data
+          curl -sSfL --retry 3 -o /tmp/seccionado.zip https://www.ine.es/prodyser/cartografia/seccionado_2024.zip
+          python3 scripts/renta.py /tmp/seccionado.zip data/renta.geojson
+          ls -la data/
+
+      - name: Guardar renta en la caché
+        if: steps.cache_renta.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/renta.geojson
+          key: renta-${{ hashFiles('scripts/renta.py') }}
         continue-on-error: true
 
       - uses: actions/configure-pages@v5

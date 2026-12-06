@@ -39,7 +39,7 @@ h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
 
 .ley{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;margin-top:4px}
 .ley span{display:flex;align-items:center;gap:6px;white-space:nowrap}.ley i{width:12px;height:12px;border-radius:3px;flex:none}
-.pop dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600}
+.pop dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600}
 select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{cursor:pointer;background:var(--chip);border-color:transparent}
@@ -128,6 +128,7 @@ map.createPane('derecha'); map.getPane('derecha').style.zIndex = 250;
 const colorEdad = a => { if (!a) return '#9aa5b1'; for (const e of EDAD) if (a <= e.hasta) return e.color; return '#9aa5b1'; };
 const hacer = (c, pane) => {
   const o = Object.assign({ attribution: c.fuente }, c.opciones, pane ? { pane } : {});
+  if (c.tipo === 'renta') return capaRenta(c, o);
   if (c.tipo === 'pmtiles') return protomapsL.leafletLayer(Object.assign(o, {
     url: c.url, maxDataZoom: 16, backgroundColor: 'transparent',
     paintRules: [{ dataLayer: 'edificios', symbolizer: new protomapsL.PolygonSymbolizer({
@@ -135,6 +136,50 @@ const hacer = (c, pane) => {
     labelRules: [] }));
   return c.tipo === 'wms' ? L.tileLayer.wms(c.url, o) : L.tileLayer(c.url, o);
 };
+// ---------- Renta por sección censal ----------
+const eur = v => v == null ? 's/d' : Math.round(v).toLocaleString('es-ES') + ' €';
+let indRenta = leer('ac_ind_renta', 'rnp'), cortes = [], rentaFeats = [], ultimaSeccion = null, opRenta = 0.75;
+const colorRenta = v => { if (v == null) return '#c3c9cf'; let i = 0; while (i < cortes.length && v > cortes[i]) i++; return RAMPA_RENTA[i]; };
+const calcCortes = () => {
+  const vs = rentaFeats.map(f => f.properties[indRenta]).filter(v => v != null).sort((a, b) => a - b);
+  cortes = vs.length ? [1, 2, 3, 4, 5, 6].map(k => vs[Math.floor(k * vs.length / 7)]) : [];
+};
+function leyendaRenta() {
+  const el = document.getElementById('leyRenta'); if (!el) return;
+  if (!rentaFeats.length) { el.textContent = 'Cargando datos…'; return; }
+  const lim = [null, ...cortes, null];
+  el.innerHTML = RAMPA_RENTA.map((col, i) => `<span><i style="background:${col}"></i>${i === 0 ? 'hasta ' + eur(lim[1]) : i === 6 ? 'más de ' + eur(lim[6]) : eur(lim[i]) + ' – ' + eur(lim[i + 1])}</span>`).join('')
+    + `<span><i style="background:#c3c9cf"></i>Sin dato</span>`;
+}
+function capaRenta(c, o) {
+  opRenta = o.opacity ?? 0.75;
+  const estilo = f => ({ color: '#ffffff', weight: 0.8, fillColor: colorRenta(f.properties[indRenta]), fillOpacity: opRenta, opacity: Math.min(1, opRenta + 0.15) });
+  const capa = L.geoJSON(null, {
+    style: estilo,
+    onEachFeature: (f, l) => {
+      const p = f.properties;
+      l.bindTooltip(() => `<b>${esc(p.mun)}</b> · distrito ${esc(p.dist)}, sección ${esc(p.sec)}<br>${esc(RENTA[indRenta])}: <b>${eur(p[indRenta])}</b>`, { sticky: true });
+      l.on('click', () => { ultimaSeccion = { p, t: Date.now() }; });
+      l.on('mouseover', () => l.setStyle({ weight: 2.5, color: '#e4572e' }));
+      l.on('mouseout', () => l.setStyle({ weight: 0.8, color: '#ffffff' }));
+    }
+  });
+  capa.setOpacity = op => { opRenta = op; capa.setStyle(estilo); return capa; };
+  capa.restyle = () => capa.setStyle(estilo);
+  fetch(c.url).then(r => r.json()).then(g => {
+    rentaFeats = g.features; calcCortes(); capa.addData(g); leyendaRenta();
+    const a = document.getElementById('anioRenta'); if (a) a.textContent = 'Datos de ' + (g.anio || '');
+  }).catch(() => { const el = document.getElementById('leyRenta'); if (el) el.textContent = 'No se pudieron cargar los datos.'; });
+  return capa;
+}
+const fichaRenta = p => {
+  const v = p[indRenta];
+  const orden = arr => arr.map(f => f.properties[indRenta]).filter(x => x != null).sort((a, b) => b - a);
+  const todas = orden(rentaFeats), mun = orden(rentaFeats.filter(f => f.properties.mun === p.mun));
+  const pos = v == null ? '' : `<dt>Puesto</dt><dd>${todas.indexOf(v) + 1} de ${todas.length} en As Mariñas · ${mun.indexOf(v) + 1} de ${mun.length} en ${esc(p.mun)}</dd>`;
+  return `<dl><dt>Sección</dt><dd>${esc(p.mun)} · ${esc(p.dist)}-${esc(p.sec)}</dd>${Object.entries(RENTA).map(([k, n]) => `<dt>${esc(n)}</dt><dd>${eur(p[k])}</dd>`).join('')}${pos}</dl><small>INE · ADRH ${esc(p.anio ?? '')}</small>`;
+};
+
 const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
 const fondos = CAPAS.filter(c => !c.overlay);
 const instancias = {};
@@ -164,6 +209,8 @@ $('#overlays').innerHTML = ov.map(c => {
   return `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
   <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
   <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small>
+  ${c.leyenda === 'renta' ? `<select id="indRenta" style="grid-column:2;margin-top:6px" aria-label="Indicador de renta">${Object.entries(RENTA).map(([k, n]) => `<option value="${k}" ${k === indRenta ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+  <div class="ley" id="leyRenta" style="grid-template-columns:1fr">Activa la capa para cargar los datos.</div><small id="anioRenta"></small>` : ''}
   ${c.leyenda === 'edad' ? `<div class="ley">${EDAD.map(e => `<span><i style="background:${e.color}"></i>${esc(e.txt)}</span>`).join('')}<span><i style="background:#9aa5b1"></i>Sin dato</span></div>` : ''}</div>`;
 }).join('');
 const aplicarOv = id => {
@@ -175,6 +222,8 @@ $('#overlays').oninput = e => {
   if (t.dataset.id) { (estOv[t.dataset.id] ||= { op: 1 }).on = t.checked; aplicarOv(t.dataset.id); }
   if (t.dataset.op) { (estOv[t.dataset.op] ||= { on: false }).op = +t.value; aplicarOv(t.dataset.op); }
 };
+
+$('#indRenta').onchange = e => { indRenta = e.target.value; guardar('ac_ind_renta', indRenta); if (rentaFeats.length) { calcCortes(); instancias.renta?.restyle(); leyendaRenta(); } };
 
 // ---------- Comparador (cortina) ----------
 const opts = fondos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
@@ -254,6 +303,7 @@ map.on('click', e => {
       }
     } catch (err) {}
   }
+  if (estOv.renta?.on && ultimaSeccion && Date.now() - ultimaSeccion.t < 400) ed += fichaRenta(ultimaSeccion.p);
   const html = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>${ed}
     <a href="https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lo}&Coordenada_Y=${la}" target="_blank" rel="noopener">Referencia catastral de este punto</a>
     <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}" target="_blank" rel="noopener">Street View</a>

@@ -71,6 +71,14 @@ window.CAPAS = [
     fuente: 'Catastro · INSPIRE Edificios (descarga por concello), procesado en GitHub Actions', licencia: 'Uso libre citando la fuente'
   },
 
+  // ---------- Sociedad ----------
+  {
+    id: 'renta', nombre: 'Renta por sección censal', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
+    tipo: 'renta', url: 'data/renta.geojson',
+    opciones: { opacity: 0.75 },
+    fuente: 'INE · Atlas de Distribución de Renta de los Hogares + contornos de secciones censales', licencia: 'Uso libre citando al INE'
+  },
+
   // ---------- Territorio ----------
   {
     id: 'limites', nombre: 'Límites municipales', grupo: 'Territorio', overlay: true, activa: true,
@@ -116,3 +124,14 @@ window.EDAD = [
   { hasta: 9999, color: '#2c7fb8', txt: 'Desde 2010' }
 ];
 window.USOS = { residential: 'Residencial', agriculture: 'Agrario', industrial: 'Industrial', publicServices: 'Equipamiento público', retail: 'Comercial', office: 'Oficinas' };
+
+// Indicadores de renta (INE ADRH). Euros al año.
+window.RENTA = {
+  rnp: 'Renta neta media por persona',
+  rnh: 'Renta neta media por hogar',
+  muc: 'Renta media por unidad de consumo',
+  meduc: 'Mediana por unidad de consumo',
+  rbp: 'Renta bruta media por persona',
+  rbh: 'Renta bruta media por hogar'
+};
+window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
