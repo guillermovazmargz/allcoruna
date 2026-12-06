@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllCoruña</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: herramienta de trabajo, sobria, de cartógrafo.
+   IDEA: la mesa de un atlas: el mapa es la hoja, el panel es la leyenda.
+   PICTURE: el propio mapa de A Coruña a pantalla completa.
+   COLOUR and TYPE: azul atlántico #0d2b45, blanco galería, acento coral #e4572e; Archivo + Inter.
+   LAYOUT: panel lateral 320px, en móvil hoja inferior plegable. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1720);--ink:light-dark(#0d1b2a,#e8eef4);--soft:light-dark(#5a6b7b,#9fb0c0);
+ --line:light-dark(#e3e8ee,#24313f);--sea:light-dark(#0d2b45,#7cc0ff);--acc:#e4572e;--chip:light-dark(#eef3f8,#1a2633)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;grid-template-columns:330px 1fr;overflow:hidden}
+#panel{display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden;background:var(--bg);z-index:1000}
+header{background:var(--sea);color:#fff;padding:18px 18px 14px}
+:root[data-theme=dark] header{color:#0d1b2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header{color:#0d1b2a}}
+h1{font:700 30px/1.05 Archivo,sans-serif;margin:0;letter-spacing:-.01em}
+header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#scroll{overflow-y:auto;padding:4px 18px 18px;flex:1}
+h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:0;background:var(--chip);color:var(--ink);font:500 13px Inter,sans-serif;padding:7px 10px;border-radius:999px;cursor:pointer;min-height:34px}
+.chips button:hover,.chips button:focus-visible{background:var(--sea);color:var(--bg);outline:none}
+.capa{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.capa label{cursor:pointer;font-size:14px}
+.capa input[type=radio],.capa input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.capa small{grid-column:2;color:var(--soft);font-size:12px;line-height:1.3}
+.capa input[type=range]{grid-column:2;width:100%;accent-color:var(--sea);height:18px}
+select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{cursor:pointer;background:var(--chip);border-color:transparent}
+.btn.on{background:var(--acc);color:#fff}
+.btn:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#notas{list-style:none;padding:0;margin:0}
+#notas li{padding:8px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px;font-size:14px}
+#notas li a{color:var(--ink);text-decoration:none;cursor:pointer}
+#notas li small{color:var(--soft);display:block;font-size:12px}
+#notas button{border:0;background:none;color:var(--soft);cursor:pointer;font-size:18px;width:32px;height:32px}
+.vacio{color:var(--soft);font-size:13px}
+#pie{border-top:1px solid var(--line);padding:10px 18px;font-size:12px;color:var(--soft)}
+#coords{font-variant-numeric:tabular-nums;white-space:nowrap}
+#map{height:100%;background:#cfd8e0}
+.leaflet-container{font:14px Inter,sans-serif}
+.leaflet-popup-content{margin:12px 14px;min-width:220px}
+.pop b{font:700 15px Archivo,sans-serif}
+.pop a{display:block;margin-top:4px;color:var(--sea)}
+.pop textarea{width:100%;margin-top:8px;font:14px Inter,sans-serif;padding:6px;border-radius:6px;border:1px solid #c9d3dd;min-height:60px}
+.pop button{margin-top:6px;border:0;background:#e4572e;color:#fff;padding:8px 12px;border-radius:6px;font:600 13px Inter,sans-serif;cursor:pointer}
+#cortina{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);z-index:650;cursor:ew-resize;display:none;touch-action:none}
+#cortina::after{content:'⟷';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#0d2b45;border-radius:999px;width:34px;height:34px;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.etq{position:absolute;top:10px;z-index:640;background:rgba(13,43,69,.85);color:#fff;font:600 12px Inter,sans-serif;padding:5px 9px;border-radius:6px;display:none;pointer-events:none}
+#toggle{display:none}
+@media (max-width:760px){
+ body{grid-template-columns:1fr;grid-template-rows:1fr auto}
+ #map{grid-row:1}
+ #panel{grid-row:2;max-height:46vh;border-right:0;border-top:1px solid var(--line)}
+ #panel.plegado #scroll,#panel.plegado #pie{display:none}
+ header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
+ h1{font-size:22px}header p{display:none}
+ #toggle{display:block;background:rgba(255,255,255,.18);border:0;color:inherit;font:600 13px Inter;padding:8px 12px;border-radius:8px;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <div><h1>AllCoruña</h1><p>Atlas de trabajo de A Coruña y As Mariñas</p></div>
+    <button id="toggle" aria-expanded="true">Capas</button>
+  </header>
+  <div id="scroll">
+    <h2>Ir a un concello</h2>
+    <div class="chips" id="concellos"></div>
+
+    <h2>Mapa de fondo</h2>
+    <div id="bases"></div>
+
+    <h2>Comparar dos épocas</h2>
+    <div class="row2">
+      <select id="cmpIzq" aria-label="Capa izquierda"></select>
+      <select id="cmpDer" aria-label="Capa derecha"></select>
+    </div>
+    <button class="btn" id="cmpBtn" style="margin-top:8px">Activar cortina</button>
+
+    <h2>Capas superpuestas</h2>
+    <div id="overlays"></div>
+
+    <h2>Cuaderno</h2>
+    <p class="vacio" style="margin:0 0 6px">Pincha en el mapa para añadir una nota en ese punto.</p>
+    <ul id="notas"></ul>
+    <div class="row2" style="margin-top:8px">
+      <button class="btn" id="exp">Exportar notas</button>
+      <label class="btn" style="text-align:center">Importar<input type="file" id="imp" accept=".json" hidden></label>
+    </div>
+  </div>
+  <div id="pie"><span id="coords">—</span> · <span id="fuentes"></span></div>
+</aside>
+<div id="map"><div id="cortina" role="slider" aria-label="Cortina de comparación" tabindex="0"></div><div class="etq" id="etqI" style="left:10px"></div><div class="etq" id="etqD" style="right:10px"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="capas.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+
+const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([43.335, -8.37], 12);
+map.createPane('derecha'); map.getPane('derecha').style.zIndex = 250;
+
+const hacer = (c, pane) => {
+  const o = Object.assign({ attribution: c.fuente }, c.opciones, pane ? { pane } : {});
+  return c.tipo === 'wms' ? L.tileLayer.wms(c.url, o) : L.tileLayer(c.url, o);
+};
+const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
+const fondos = CAPAS.filter(c => !c.overlay);
+const instancias = {};
+const inst = id => instancias[id] || (instancias[id] = hacer(porId[id]));
+
+// ---------- Concellos ----------
+$('#concellos').innerHTML = CONCELLOS.map((c, i) => `<button data-i="${i}">${esc(c.n)}</button>`).join('');
+$('#concellos').onclick = e => { const b = e.target.closest('button'); if (b) { const c = CONCELLOS[b.dataset.i]; map.flyTo(c.c, c.z); } };
+
+// ---------- Fondos ----------
+let fondo = leer('ac_fondo', 'pnoa'); if (!porId[fondo]) fondo = 'pnoa';
+const grupos = [...new Set(fondos.map(c => c.grupo))];
+$('#bases').innerHTML = grupos.map(g => (g !== 'Base' ? `<h2 style="margin-top:12px">${esc(g)}</h2>` : '') +
+  fondos.filter(c => c.grupo === g).map(c => `<div class="capa"><input type="radio" name="fondo" id="f_${c.id}" value="${c.id}" ${c.id === fondo ? 'checked' : ''}><label for="f_${c.id}">${esc(c.nombre)}</label><small>${esc(c.fuente)}</small></div>`).join('')).join('');
+const ponerFondo = id => {
+  if (comparando) pararCmp();
+  fondos.forEach(c => instancias[c.id] && map.removeLayer(instancias[c.id]));
+  inst(id).addTo(map).bringToBack(); fondo = id; guardar('ac_fondo', id); pie();
+};
+$('#bases').onchange = e => ponerFondo(e.target.value);
+
+// ---------- Superpuestas ----------
+const ov = CAPAS.filter(c => c.overlay);
+const estOv = leer('ac_ov', Object.fromEntries(ov.map(c => [c.id, { on: !!c.activa, op: c.opciones.opacity ?? 1 }])));
+$('#overlays').innerHTML = ov.map(c => {
+  const s = estOv[c.id] || { on: false, op: 1 };
+  return `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
+  <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
+  <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small></div>`;
+}).join('');
+const aplicarOv = id => {
+  const s = estOv[id] || (estOv[id] = { on: false, op: 1 }); const l = inst(id);
+  l.setOpacity(s.op); s.on ? l.addTo(map) : map.removeLayer(l); guardar('ac_ov', estOv); pie();
+};
+$('#overlays').oninput = e => {
+  const t = e.target;
+  if (t.dataset.id) { (estOv[t.dataset.id] ||= { op: 1 }).on = t.checked; aplicarOv(t.dataset.id); }
+  if (t.dataset.op) { (estOv[t.dataset.op] ||= { on: false }).op = +t.value; aplicarOv(t.dataset.op); }
+};
+
+// ---------- Comparador (cortina) ----------
+const opts = fondos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+$('#cmpIzq').innerHTML = opts; $('#cmpDer').innerHTML = opts;
+$('#cmpIzq').value = 'pnoa'; $('#cmpDer').value = 'ams1956';
+let comparando = false, ratio = 0.5, capaDer = null;
+const cortina = $('#cortina');
+const recortar = () => {
+  if (!comparando) return;
+  const sz = map.getSize(), x = sz.x * ratio;
+  const nw = map.containerPointToLayerPoint([0, 0]), se = map.containerPointToLayerPoint(sz);
+  const cx = nw.x + x;
+  map.getPane('derecha').style.clip = `rect(${nw.y}px, ${se.x}px, ${se.y}px, ${cx}px)`;
+  cortina.style.left = x + 'px';
+};
+const empezarCmp = () => {
+  const i = $('#cmpIzq').value, d = $('#cmpDer').value;
+  fondos.forEach(c => instancias[c.id] && map.removeLayer(instancias[c.id]));
+  inst(i).addTo(map).bringToBack();
+  capaDer = hacer(porId[d], 'derecha').addTo(map);
+  comparando = true; cortina.style.display = 'block';
+  $('#etqI').textContent = porId[i].nombre; $('#etqD').textContent = porId[d].nombre;
+  $('#etqI').style.display = $('#etqD').style.display = 'block';
+  $('#cmpBtn').textContent = 'Quitar cortina'; $('#cmpBtn').classList.add('on');
+  recortar(); pie();
+};
+function pararCmp() {
+  if (capaDer) map.removeLayer(capaDer); capaDer = null; comparando = false;
+  map.getPane('derecha').style.clip = ''; cortina.style.display = 'none';
+  $('#etqI').style.display = $('#etqD').style.display = 'none';
+  $('#cmpBtn').textContent = 'Activar cortina'; $('#cmpBtn').classList.remove('on');
+}
+$('#cmpBtn').onclick = () => { if (comparando) { pararCmp(); ponerFondo(fondo); } else empezarCmp(); };
+['#cmpIzq', '#cmpDer'].forEach(s => $(s).onchange = () => { if (comparando) { pararCmp(); empezarCmp(); } });
+map.on('move zoom resize', recortar);
+L.DomEvent.disableClickPropagation(cortina);
+const arrastrar = ev => { const r = map.getContainer().getBoundingClientRect(); ratio = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)); recortar(); };
+cortina.addEventListener('pointerdown', e => {
+  map.dragging.disable(); cortina.setPointerCapture(e.pointerId);
+  const mv = ev => arrastrar(ev);
+  const up = () => { cortina.removeEventListener('pointermove', mv); cortina.removeEventListener('pointerup', up); map.dragging.enable(); };
+  cortina.addEventListener('pointermove', mv); cortina.addEventListener('pointerup', up);
+});
+cortina.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ratio = Math.max(0, ratio - .05); else if (e.key === 'ArrowRight') ratio = Math.min(1, ratio + .05); else return; e.preventDefault(); recortar(); });
+
+// ---------- Cuaderno de notas ----------
+let notas = leer('ac_notas', []);
+const capaNotas = L.layerGroup().addTo(map);
+const pintarNotas = () => {
+  capaNotas.clearLayers();
+  notas.forEach((n, i) => L.circleMarker([n.lat, n.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#e4572e', fillOpacity: 1 })
+    .bindPopup(`<div class="pop"><b>Nota</b><div>${esc(n.texto)}</div><small>${esc(n.fecha)}</small></div>`).addTo(capaNotas));
+  $('#notas').innerHTML = notas.length ? notas.map((n, i) => `<li><a data-i="${i}">${esc(n.texto)}<small>${esc(n.fecha)} · ${n.lat.toFixed(4)}, ${n.lng.toFixed(4)}</small></a><button data-del="${i}" aria-label="Borrar nota">×</button></li>`).join('')
+    : '<li class="vacio">Aún no hay notas.</li>';
+  guardar('ac_notas', notas);
+};
+$('#notas').onclick = e => {
+  const a = e.target.closest('a[data-i]'), d = e.target.closest('[data-del]');
+  if (a) { const n = notas[a.dataset.i]; map.flyTo([n.lat, n.lng], Math.max(map.getZoom(), 17)); }
+  if (d) { notas.splice(+d.dataset.del, 1); pintarNotas(); }
+};
+const hoy = () => { const d = new Date(); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
+map.on('click', e => {
+  const { lat, lng } = e.latlng, la = lat.toFixed(6), lo = lng.toFixed(6);
+  const html = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>
+    <a href="https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lo}&Coordenada_Y=${la}" target="_blank" rel="noopener">Referencia catastral de este punto</a>
+    <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}" target="_blank" rel="noopener">Street View</a>
+    <a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Google Maps</a>
+    <textarea placeholder="Escribe una nota sobre este punto"></textarea><button>Guardar nota</button></div>`;
+  const p = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+  const el = p.getElement();
+  el.querySelector('button').onclick = () => {
+    const t = el.querySelector('textarea').value.trim(); if (!t) return;
+    notas.push({ lat, lng, texto: t, fecha: hoy() }); pintarNotas(); map.closePopup();
+  };
+});
+$('#exp').onclick = () => {
+  const b = new Blob([JSON.stringify(notas, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'allcoruna-notas.json'; a.click();
+};
+$('#imp').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (Array.isArray(d)) { notas = notas.concat(d.filter(n => typeof n.lat === 'number' && typeof n.lng === 'number')); pintarNotas(); } } catch (err) {}
+  e.target.value = '';
+};
+
+// ---------- Pie, coordenadas y enlace a la vista ----------
+function pie() {
+  const act = [comparando ? $('#cmpIzq').value : fondo, comparando ? $('#cmpDer').value : null, ...ov.filter(c => estOv[c.id]?.on).map(c => c.id)].filter(Boolean);
+  $('#fuentes').textContent = [...new Set(act.map(id => porId[id].fuente.split(' · ')[0]))].join(', ');
+}
+map.on('mousemove', e => $('#coords').textContent = `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);
+const leerHash = () => { const m = location.hash.match(/^#v(\d+)_(-?[\d.]+)_(-?[\d.]+)$/); if (m) map.setView([+m[2], +m[3]], +m[1]); };
+map.on('moveend', () => { const c = map.getCenter(); history.replaceState(null, '', `#v${map.getZoom()}_${c.lat.toFixed(5)}_${c.lng.toFixed(5)}`); });
+addEventListener('hashchange', leerHash);
+
+$('#toggle').onclick = () => { const p = $('#panel'); p.classList.toggle('plegado'); $('#toggle').setAttribute('aria-expanded', !p.classList.contains('plegado')); setTimeout(() => map.invalidateSize(), 50); };
+
+leerHash();
+ponerFondo(fondo);
+ov.forEach(c => aplicarOv(c.id));
+pintarNotas();
+}
+</script>
+</body>
+</html>
