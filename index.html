@@ -39,7 +39,7 @@ h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
 
 .ley{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;margin-top:4px}
 .ley span{display:flex;align-items:center;gap:6px;white-space:nowrap}.ley i{width:12px;height:12px;border-radius:3px;flex:none}
-.pop dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600}
+.pop dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pop .rank{margin:6px 0 2px;font-size:13px;background:#eef3f8;border-radius:6px;padding:6px 8px}
 select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{cursor:pointer;background:var(--chip);border-color:transparent}
@@ -176,8 +176,8 @@ const fichaRenta = p => {
   const v = p[indRenta];
   const orden = arr => arr.map(f => f.properties[indRenta]).filter(x => x != null).sort((a, b) => b - a);
   const todas = orden(rentaFeats), mun = orden(rentaFeats.filter(f => f.properties.mun === p.mun));
-  const pos = v == null ? '' : `<dt>Puesto</dt><dd>${todas.indexOf(v) + 1} de ${todas.length} en As Mariñas · ${mun.indexOf(v) + 1} de ${mun.length} en ${esc(p.mun)}</dd>`;
-  return `<dl><dt>Sección</dt><dd>${esc(p.mun)} · ${esc(p.dist)}-${esc(p.sec)}</dd>${Object.entries(RENTA).map(([k, n]) => `<dt>${esc(n)}</dt><dd>${eur(p[k])}</dd>`).join('')}${pos}</dl><small>INE · ADRH ${esc(p.anio ?? '')}</small>`;
+  const pos = v == null ? '' : `<div class="rank">Puesto <b>${todas.indexOf(v) + 1}</b> de ${todas.length} en As Mariñas · <b>${mun.indexOf(v) + 1}</b> de ${mun.length} en ${esc(p.mun)}<br><small>según ${esc(RENTA[indRenta].toLowerCase())}</small></div>`;
+  return `<div style="margin-top:4px">Sección <b>${esc(p.dist)}-${esc(p.sec)}</b> · ${esc(p.mun)}</div>${pos}<dl>${Object.entries(RENTA).map(([k, n]) => `<dt>${esc(n)}</dt><dd>${eur(p[k])}</dd>`).join('')}</dl><small>INE · ADRH ${esc(p.anio ?? '')}, euros al año</small>`;
 };
 
 const porId = Object.fromEntries(CAPAS.map(c => [c.id, c]));
@@ -309,7 +309,7 @@ map.on('click', e => {
     <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}" target="_blank" rel="noopener">Street View</a>
     <a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Google Maps</a>
     <textarea placeholder="Escribe una nota sobre este punto"></textarea><button>Guardar nota</button></div>`;
-  const p = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+  const p = L.popup({ maxWidth: 360, minWidth: 280 }).setLatLng(e.latlng).setContent(html).openOn(map);
   const el = p.getElement();
   el.querySelector('button').onclick = () => {
     const t = el.querySelector('textarea').value.trim(); if (!t) return;
