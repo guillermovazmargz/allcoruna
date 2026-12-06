@@ -352,7 +352,8 @@ map.on('click', e => {
     const d = el.querySelector('.plan'); if (!d) return;
     if (!filas || !filas.length) { d.textContent = 'El PXOM de A Coruña no tiene información en este punto (fuera del término municipal o sin capas activas aquí).'; return; }
     d.innerHTML = '<b>Planeamiento · PXOM 2013</b>' + filas.map(f => `<div class="pf"><i>${esc(bonito(f.capa))}</i>${f.at.map(([k, v]) => `<div><span>${esc(bonito(k))}</span> ${esc(v)}</div>`).join('')}</div>`).join('');
-    p.update();
+    // No usar p.update(): reconstruiría el contenido original. Solo recolocar el popup.
+    try { p._updateLayout(); p._updatePosition(); p._adjustPan(); } catch (err) {}
   });
   el.querySelector('button').onclick = () => {
     const t = el.querySelector('textarea').value.trim(); if (!t) return;
