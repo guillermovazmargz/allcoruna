@@ -71,6 +71,38 @@ window.CAPAS = [
     fuente: 'Catastro · INSPIRE Edificios (descarga por concello), procesado en GitHub Actions', licencia: 'Uso libre citando la fuente'
   },
 
+  // ---------- Planeamiento: PXOM A Coruña 2013 (solo término municipal de A Coruña) ----------
+  {
+    id: 'pxom_reg', nombre: 'Régimen del suelo (clase y categoría)', grupo: 'Planeamiento', overlay: true, consulta: true,
+    tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_02REG/MapServer',
+    opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
+    fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+  {
+    id: 'pxom_zon', nombre: 'Calificación y normas zonales', grupo: 'Planeamiento', overlay: true, consulta: true,
+    tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_06ZON/MapServer',
+    opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
+    fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+  {
+    id: 'pxom_ego', nombre: 'Estructura general y orgánica', grupo: 'Planeamiento', overlay: true, consulta: true,
+    tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_01EGO/MapServer',
+    opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
+    fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+  {
+    id: 'pxom_cat', nombre: 'Catálogo de patrimonio', grupo: 'Planeamiento', overlay: true, consulta: true,
+    tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_10CATAL/MapServer',
+    opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
+    fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+  {
+    id: 'pxom_serv', nombre: 'Servidumbres', grupo: 'Planeamiento', overlay: true, consulta: true,
+    tipo: 'arcgis', url: 'https://ide.coruna.gal/server/rest/services/Publica/PGM13_WMS_08SERV/MapServer',
+    opciones: { opacity: 0.7, minZoom: 12, maxZoom: 20 },
+    fuente: 'Concello da Coruña · PXOM 2013 (IDE Coruña)', licencia: 'Uso libre citando la fuente'
+  },
+
   // ---------- Sociedad ----------
   {
     id: 'renta', nombre: 'Renta por sección censal', grupo: 'Sociedad', overlay: true, leyenda: 'renta',

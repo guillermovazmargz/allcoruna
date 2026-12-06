@@ -39,7 +39,8 @@ h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
 
 .ley{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;margin-top:4px}
 .ley span{display:flex;align-items:center;gap:6px;white-space:nowrap}.ley i{width:12px;height:12px;border-radius:3px;flex:none}
-.pop dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pop .rank{margin:6px 0 2px;font-size:13px;background:#eef3f8;border-radius:6px;padding:6px 8px}
+.pop dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:6px 0 2px;font-size:13px}.pop dt{color:#5a6b7b}.pop dd{margin:0;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pop .plan{margin:8px 0 4px;font-size:13px;max-height:230px;overflow-y:auto}.pop .pf{border-top:1px solid #e3e8ee;padding:5px 0}.pop .pf i{display:block;font-style:normal;font-weight:600;color:#0d4f8a}.pop .pf span{color:#5a6b7b}
+.pop .rank{margin:6px 0 2px;font-size:13px;background:#eef3f8;border-radius:6px;padding:6px 8px}
 select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{cursor:pointer;background:var(--chip);border-color:transparent}
@@ -125,10 +126,44 @@ const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([43.335, -8.37], 12);
 map.createPane('derecha'); map.getPane('derecha').style.zIndex = 250;
 
+// Servicio ArcGIS REST pintado como teselas: pide /export con el recuadro de cada tesela en Web Mercator.
+const CapaArcGIS = L.TileLayer.extend({
+  initialize(url, o) { this._url0 = url; L.TileLayer.prototype.initialize.call(this, '', o); },
+  getTileUrl(t) {
+    const b = this._tileCoordsToBounds(t), p = L.CRS.EPSG3857;
+    const sw = p.project(b.getSouthWest()), ne = p.project(b.getNorthEast()), n = this.getTileSize().x;
+    return `${this._url0}/export?bbox=${sw.x},${sw.y},${ne.x},${ne.y}&bboxSR=3857&imageSR=3857&size=${n},${n}&format=png32&transparent=true&dpi=96&f=image`;
+  }
+});
+// Consulta (identify) de las capas ArcGIS activas en un punto.
+const OMITIR = /^(OBJECTID|FID|SHAPE|SUPERFICIE|FECHA_|ENLACE|ETIQUETA|CAT_S_C|CLASE_S_C|GLOBALID)/i;
+async function consultaPlaneamiento(lat, lng) {
+  const act = CAPAS.filter(c => c.tipo === 'arcgis' && estOv[c.id]?.on);
+  if (!act.length) return null;
+  const b = map.getBounds(), sz = map.getSize(), visto = new Set(), filas = [];
+  await Promise.all(act.map(async c => {
+    const u = `${c.url}/identify?geometry=${lng},${lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=2`
+      + `&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${sz.x},${sz.y},96&returnGeometry=false&f=json`;
+    try {
+      const d = await (await fetch(u)).json();
+      for (const r of d.results || []) {
+        if (/LIMITE TERMINO/i.test(r.layerName)) continue;
+        const at = Object.entries(r.attributes).filter(([k, v]) => !OMITIR.test(k) && v != null && !/^(Null|Nulo|\s*|0:00:00)$/.test(String(v)));
+        if (!at.length) continue;
+        const clave = r.layerName + JSON.stringify(at);
+        if (visto.has(clave)) continue; visto.add(clave);
+        filas.push({ capa: r.layerName, at });
+      }
+    } catch (e) {}
+  }));
+  return filas;
+}
+const bonito = s => String(s).replace(/_/g, ' ').toLowerCase().replace(/^./, m => m.toUpperCase());
 const colorEdad = a => { if (!a) return '#9aa5b1'; for (const e of EDAD) if (a <= e.hasta) return e.color; return '#9aa5b1'; };
 const hacer = (c, pane) => {
   const o = Object.assign({ attribution: c.fuente }, c.opciones, pane ? { pane } : {});
   if (c.tipo === 'renta') return capaRenta(c, o);
+  if (c.tipo === 'arcgis') return new CapaArcGIS(c.url, Object.assign(o, { tileSize: 512, zoomOffset: -1 }));
   if (c.tipo === 'pmtiles') return protomapsL.leafletLayer(Object.assign(o, {
     url: c.url, maxDataZoom: 16, backgroundColor: 'transparent',
     paintRules: [{ dataLayer: 'edificios', symbolizer: new protomapsL.PolygonSymbolizer({
@@ -204,9 +239,10 @@ $('#bases').onchange = e => ponerFondo(e.target.value);
 // ---------- Superpuestas ----------
 const ov = CAPAS.filter(c => c.overlay);
 const estOv = Object.assign(Object.fromEntries(ov.map(c => [c.id, { on: !!c.activa, op: c.opciones.opacity ?? 1 }])), leer('ac_ov', {}));
-$('#overlays').innerHTML = ov.map(c => {
+$('#overlays').innerHTML = ov.map((c, i) => {
   const s = estOv[c.id] || { on: false, op: 1 };
-  return `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
+  const tit = i === 0 || ov[i - 1].grupo !== c.grupo ? `<h2 style="margin-top:14px">${esc(c.grupo)}${c.grupo === 'Planeamiento' ? ' · PXOM A Coruña 2013' : ''}</h2>` : '';
+  return tit + `<div class="capa"><input type="checkbox" id="o_${c.id}" data-id="${c.id}" ${s.on ? 'checked' : ''}><label for="o_${c.id}">${esc(c.nombre)}</label>
   <input type="range" min="0" max="1" step="0.05" value="${s.op}" data-op="${c.id}" aria-label="Opacidad de ${esc(c.nombre)}">
   <small>${esc(c.fuente)}${c.opciones.minZoom ? ' · visible desde zoom ' + c.opciones.minZoom : ''}</small>
   ${c.leyenda === 'renta' ? `<select id="indRenta" style="grid-column:2;margin-top:6px" aria-label="Indicador de renta">${Object.entries(RENTA).map(([k, n]) => `<option value="${k}" ${k === indRenta ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
@@ -309,8 +345,15 @@ map.on('click', e => {
     <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}" target="_blank" rel="noopener">Street View</a>
     <a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Google Maps</a>
     <textarea placeholder="Escribe una nota sobre este punto"></textarea><button>Guardar nota</button></div>`;
-  const p = L.popup({ maxWidth: 360, minWidth: 280 }).setLatLng(e.latlng).setContent(html).openOn(map);
+  const hayPlan = CAPAS.some(c => c.tipo === 'arcgis' && estOv[c.id]?.on);
+  const p = L.popup({ maxWidth: 380, minWidth: 280 }).setLatLng(e.latlng).setContent(html.replace('<a href=', (hayPlan ? '<div class="plan">Consultando el PXOM…</div>' : '') + '<a href=')).openOn(map);
   const el = p.getElement();
+  if (hayPlan) consultaPlaneamiento(lat, lng).then(filas => {
+    const d = el.querySelector('.plan'); if (!d) return;
+    if (!filas || !filas.length) { d.textContent = 'El PXOM de A Coruña no tiene información en este punto (fuera del término municipal o sin capas activas aquí).'; return; }
+    d.innerHTML = '<b>Planeamiento · PXOM 2013</b>' + filas.map(f => `<div class="pf"><i>${esc(bonito(f.capa))}</i>${f.at.map(([k, v]) => `<div><span>${esc(bonito(k))}</span> ${esc(v)}</div>`).join('')}</div>`).join('');
+    p.update();
+  });
   el.querySelector('button').onclick = () => {
     const t = el.querySelector('textarea').value.trim(); if (!t) return;
     notas.push({ lat, lng, texto: t, fecha: hoy() }); pintarNotas(); map.closePopup();
