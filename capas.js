@@ -262,7 +262,7 @@ window.EQUIP = {
   educacion: { n: 'Colegios, institutos, universidad', color: '#377eb8' },
   infantil:  { n: 'Escuelas infantiles', color: '#f781bf' },
   salud:     { n: 'Centros de salud públicos y hospitales', color: '#e41a1c' },
-  clinica:   { n: 'Clínicas y consultas privadas', color: '#fb9a99' },
+  clinica:   { n: 'Clínicas y consultas privadas', color: '#6d6d6d' },
   farmacia:  { n: 'Farmacias', color: '#00a19a' },
   social:    { n: 'Residencias y servicios sociales', color: '#984ea3' },
   cultura:   { n: 'Bibliotecas, centros cívicos, cultura', color: '#ff7f00' },
