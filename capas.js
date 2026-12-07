@@ -119,7 +119,7 @@ window.CAPAS = [
 
   // ---------- Sociedad ----------
   {
-    id: 'renta', nombre: 'Secciones censales · población, renta, transporte y servicios', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
+    id: 'renta', nombre: 'Secciones censales · indicadores (población, renta, transporte, servicios, actividad)', grupo: 'Sociedad', overlay: true, leyenda: 'renta',
     tipo: 'renta', url: 'data/secciones.geojson',
     opciones: { opacity: 0.75 },
     fuente: 'INE · Atlas de Distribución de Renta de los Hogares (renta, demografía y fuentes de ingreso) + contornos de secciones censales', licencia: 'Uso libre citando al INE'
@@ -166,8 +166,8 @@ window.CAPAS = [
 
   // ---------- Equipamientos ----------
   {
-    id: 'equip', nombre: 'Equipamientos y servicios', grupo: 'Equipamientos', overlay: true, leyenda: 'equip',
-    tipo: 'geojson', estilo: 'equip', url: 'data/equipamientos.geojson',
+    id: 'equip', nombre: 'Equipamientos y servicios', grupo: 'Equipamientos', overlay: true,
+    tipo: 'geojson', categorias: 'EQUIP', url: 'data/equipamientos.geojson',
     opciones: { opacity: 1 },
     fuente: 'OpenStreetMap · colegios, salud, farmacias, cultura, deporte, servicios sociales (actualizado cada semana)', licencia: 'ODbL'
   },
@@ -176,6 +176,26 @@ window.CAPAS = [
     tipo: 'geojson', estilo: 'verde', url: 'data/zonas_verdes.geojson',
     opciones: { opacity: 0.8 },
     fuente: 'OpenStreetMap · parques (leisure=park)', licencia: 'ODbL'
+  },
+
+  // ---------- Actividad económica ----------
+  {
+    id: 'activ', nombre: 'Locales: comercio, hostelería, oficinas', grupo: 'Actividad económica', overlay: true,
+    tipo: 'geojson', categorias: 'ACTIV', radio: 4, url: 'data/actividad.geojson',
+    opciones: { opacity: 0.95, minZoom: 13 },
+    fuente: 'OpenStreetMap · comercios, bares y restaurantes, oficinas, talleres y hoteles (actualizado cada semana)', licencia: 'ODbL'
+  },
+  {
+    id: 'areas', nombre: 'Polígonos industriales y áreas comerciales', grupo: 'Actividad económica', overlay: true, leyenda: 'area',
+    tipo: 'geojson', estilo: 'area', url: 'data/areas_actividad.geojson',
+    opciones: { opacity: 0.9 },
+    fuente: 'OpenStreetMap · usos del suelo industrial, comercial y de grandes superficies (≥ 1 ha)', licencia: 'ODbL'
+  },
+  {
+    id: 'usos', nombre: 'Uso principal de cada edificio', grupo: 'Actividad económica', overlay: true, leyenda: 'usos',
+    tipo: 'pmtiles', colorear: 'uso', url: 'data/edificios.pmtiles',
+    opciones: { opacity: 0.85, minZoom: 12, maxZoom: 20 },
+    fuente: 'Catastro · INSPIRE Edificios, uso principal', licencia: 'Uso libre citando la fuente'
   },
 
   // ---------- Territorio ----------
@@ -255,7 +275,12 @@ window.IND = {
   px_far:  { n: 'Viviendas a menos de 500 m de una farmacia', g: 'Proximidad a servicios', u: '%' },
   px_ver:  { n: 'Viviendas a menos de 300 m de un parque', g: 'Proximidad a servicios', u: '%' },
   px_dep:  { n: 'Viviendas a menos de 1 km de una instalación deportiva', g: 'Proximidad a servicios', u: '%' },
-  px_cul:  { n: 'Viviendas a menos de 1 km de biblioteca o centro cívico', g: 'Proximidad a servicios', u: '%' }
+  px_cul:  { n: 'Viviendas a menos de 1 km de biblioteca o centro cívico', g: 'Proximidad a servicios', u: '%' },
+  act_n:   { n: 'Locales (comercio, hostelería, oficinas…)', g: 'Actividad económica', u: 'locales' },
+  act_km2: { n: 'Locales por km²', g: 'Actividad económica', u: 'loc/km²' },
+  act_hab: { n: 'Locales por 1.000 habitantes', g: 'Actividad económica', u: 'loc/1000 hab' },
+  act_host:{ n: 'Peso de la hostelería entre los locales', g: 'Actividad económica', u: '%' },
+  px_ali:  { n: 'Viviendas a menos de 300 m de una tienda de alimentación', g: 'Actividad económica', u: '%' }
 };
 // Categorías de equipamientos (scripts/equipamientos.py)
 window.EQUIP = {
@@ -269,6 +294,18 @@ window.EQUIP = {
   deporte:   { n: 'Instalaciones deportivas', color: '#a65628' },
   mercado:   { n: 'Mercados', color: '#ffd92f' }
 };
+window.ACTIV = {
+  alimentacion: { n: 'Alimentación (súper, panadería, frutería…)', color: '#2ca02c' },
+  comercio:     { n: 'Otro comercio', color: '#1f77b4' },
+  hosteleria:   { n: 'Bares, cafeterías y restaurantes', color: '#ff7f0e' },
+  alojamiento:  { n: 'Hoteles y pensiones', color: '#e377c2' },
+  oficinas:     { n: 'Oficinas, bancos y servicios', color: '#9467bd' },
+  taller:       { n: 'Talleres y oficios', color: '#8c564b' },
+  vacio:        { n: 'Locales vacíos (mapeados)', color: '#7f7f7f' }
+};
+window.USO_COL = { residential: '#f2d38a', retail: '#e41a1c', office: '#377eb8', industrial: '#6a3d9a', publicServices: '#33a02c', agriculture: '#b15928' };
+window.AREA_COL = { industrial: '#6a3d9a', commercial: '#377eb8', retail: '#e41a1c' };
+window.AREA_TXT = { industrial: 'Industrial', commercial: 'Oficinas y servicios', retail: 'Comercial / gran superficie' };
 window.RAMPA_RENTA = ['#f1eef6', '#d0d1e6', '#a6bddb', '#74a9cf', '#3690c0', '#0570b0', '#034e7b'];
 
 // Planeamiento vigente por concello en SIOTUGA (plan general + modificaciones posteriores).

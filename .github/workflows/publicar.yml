@@ -182,6 +182,37 @@ jobs:
           key: equipamientos-${{ hashFiles('scripts/equipamientos.py', 'scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
         continue-on-error: true
 
+      - name: Recuperar actividad económica de la caché
+        id: cache_act
+        if: ${{ !inputs.regenerar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/actividad.geojson
+            data/areas_actividad.geojson
+            data/actividad.json
+          key: actividad-${{ hashFiles('scripts/actividad.py', 'scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+
+      - name: Actividad económica, locales, áreas e indicadores por sección
+        id: act
+        if: steps.cache_act.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install -q pyproj shapely
+          cd scripts && python3 actividad.py ../data/
+          ls -la ../data/
+
+      - name: Guardar actividad económica en la caché
+        if: steps.cache_act.outputs.cache-hit != 'true' && steps.act.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/actividad.geojson
+            data/areas_actividad.geojson
+            data/actividad.json
+          key: actividad-${{ hashFiles('scripts/actividad.py', 'scripts/movilidad.py', 'scripts/secciones.py', 'scripts/edificios.py') }}-${{ env.SEMANA }}
+        continue-on-error: true
+
       - name: Quitar ficheros intermedios
         run: rm -f data/viviendas.csv
 
