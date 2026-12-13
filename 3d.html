@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllCoruña 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
+<style>
+/* Misma mesa de atlas que la vista 2D: panel a la izquierda, la ciudad en 3D a pantalla completa. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1720);--ink:light-dark(#0d1b2a,#e8eef4);--soft:light-dark(#5a6b7b,#9fb0c0);
+ --line:light-dark(#e3e8ee,#24313f);--sea:light-dark(#0d2b45,#7cc0ff);--acc:#e4572e;--chip:light-dark(#eef3f8,#1a2633)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;grid-template-columns:330px 1fr;overflow:hidden}
+#panel{display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden;background:var(--bg);z-index:2}
+header{background:var(--sea);color:#fff;padding:18px 18px 14px}
+@media (prefers-color-scheme:dark){header{color:#0d1b2a}}
+h1{font:700 30px/1.05 Archivo,sans-serif;margin:0;letter-spacing:-.01em}
+h1 span{font-weight:500;opacity:.8}
+header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#scroll{overflow-y:auto;padding:4px 18px 18px;flex:1}
+h2{font:600 13px/1.2 Inter,sans-serif;color:var(--soft);margin:18px 0 8px}
+.capa{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.capa label{cursor:pointer;font-size:14px}
+.capa input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.capa small{grid-column:2;color:var(--soft);font-size:12px;line-height:1.3}
+.capa input[type=range]{grid-column:2;width:100%;accent-color:var(--sea)}
+.capa select{grid-column:2;margin-top:6px}
+.ley{grid-column:2;display:grid;grid-template-columns:1fr;gap:3px;font-size:12px;margin-top:6px}
+.ley span{display:flex;align-items:center;gap:6px}.ley i{width:12px;height:12px;border-radius:3px;flex:none}
+select,.btn,input[type=password],input[type=text]{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+.btn{cursor:pointer;background:var(--chip);border-color:transparent;text-align:center;text-decoration:none;display:block}
+.btn.acc{background:var(--acc);color:#fff}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.nota{font-size:13px;color:var(--soft)}
+.nota a{color:inherit}
+.aviso{font-size:13px;background:var(--chip);border-radius:8px;padding:8px 10px;margin-top:8px}
+#ficha:empty{display:none}
+#ficha{font-size:13px;background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:8px}
+#ficha dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:6px 0 0}
+#ficha dt{color:var(--soft)}#ficha dd{margin:0;font-weight:600;text-align:right;white-space:nowrap}
+#ficha .g{grid-column:1/-1;margin-top:6px;font-weight:600;color:var(--sea)}
+#v3{position:relative;height:100%}
+#ayuda{position:absolute;right:10px;top:10px;z-index:1;background:rgba(13,27,42,.75);color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;pointer-events:none}
+#toggle{display:none}
+@media (max-width:760px){
+ body{grid-template-columns:1fr;grid-template-rows:1fr auto}
+ #v3{grid-row:1}#panel{grid-row:2;max-height:55vh;border-right:0;border-top:1px solid var(--line)}
+ #panel.plegado #scroll{display:none}
+ #toggle{display:block;position:absolute;right:12px;top:14px;background:rgba(255,255,255,.2);color:inherit;border:0;border-radius:8px;padding:6px 10px;font:600 13px Inter}
+ header{position:relative}#ayuda{display:none}
+}
+</style>
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>AllCoruña <span>3D</span></h1><p>La ciudad en volumen, con los datos del atlas encima</p>
+    <button id="toggle" aria-expanded="true">Capas</button>
+  </header>
+  <div id="scroll">
+    <a class="btn" id="a2d" href="./" style="margin-top:14px">Volver al mapa 2D</a>
+
+    <h2>Ciudad en 3D</h2>
+    <div id="clave"></div>
+
+    <h2>Datos sobre la ciudad</h2>
+    <div class="capa"><input type="checkbox" id="c_secc"><label for="c_secc">Secciones censales</label>
+      <input type="range" min="0.1" max="0.9" step="0.05" value="0.5" id="op_secc" aria-label="Opacidad de las secciones">
+      <select id="ind" aria-label="Indicador"></select>
+      <div class="ley" id="ley"></div>
+      <small>INE, Catastro y OpenStreetMap, como en el mapa 2D</small></div>
+    <div class="capa"><input type="checkbox" id="c_equip"><label for="c_equip">Equipamientos</label>
+      <small>Colegios, salud, cultura, deporte… (OpenStreetMap)</small></div>
+    <div class="capa"><input type="checkbox" id="c_trans"><label for="c_trans">Paradas de bus y estaciones de tren</label>
+      <small>Rojo: bus urbano · gris: interurbano · granate grande: tren</small></div>
+
+    <div id="ficha" aria-live="polite"></div>
+
+    <h2>Moverse</h2>
+    <p class="nota">Arrastrar: desplazar. Rueda o botón derecho: acercar. Ctrl + arrastrar (o botón central): inclinar y girar. Pincha una sección o un punto para ver su ficha.</p>
+  </div>
+</aside>
+<main id="v3"><div id="ayuda">Ctrl + arrastrar para inclinar</div></main>
+
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script src="capas.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const fmt = (v, u) => v == null ? 's/d' : (u === 'km²' ? v.toLocaleString('es-ES', { maximumFractionDigits: 2 })
+  : ['%', 'años', 'pers.', 'de 7', 'loc/1000 hab'].includes(u) ? v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-ES')) + (u === '%' ? ' %' : ' ' + u);
+const C = Cesium;
+
+// ---------- Visor ----------
+const viewer = new C.Viewer('v3', {
+  baseLayer: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
+  navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
+  infoBox: false, selectionIndicator: false
+});
+const scene = viewer.scene;
+scene.globe.baseColor = C.Color.fromCssColorString('#cfd8e0');
+// Fondo sin clave: ortofoto PNOA del IGN sobre el elipsoide
+viewer.imageryLayers.addImageryProvider(new C.WebMapServiceImageryProvider({
+  url: 'https://www.ign.es/wms-inspire/pnoa-ma', layers: 'OI.OrthoimageCoverage',
+  parameters: { format: 'image/jpeg' }, credit: new C.Credit('IGN · PNOA')
+}));
+
+// ---------- Posición compartida con el 2D (#v{zoom}_{lat}_{lng}) ----------
+const INCL = C.Math.toRadians(-40);
+function irA(z, lat, lng) {
+  const h = 50000000 / Math.pow(2, z), d = h / Math.tan(-INCL);
+  viewer.camera.setView({ destination: C.Cartesian3.fromDegrees(lng, lat - d / 111320, h), orientation: { heading: 0, pitch: INCL, roll: 0 } });
+}
+const m = location.hash.match(/^#v(\d+)_(-?[\d.]+)_(-?[\d.]+)$/);
+m ? irA(Math.max(+m[1], 13), +m[2], +m[3]) : irA(15, 43.3685, -8.403);
+function centro() {
+  const c = new C.Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+  const p = (scene.pickPositionSupported && scene.pickPosition(c)) || viewer.camera.pickEllipsoid(c);
+  if (!p) return null;
+  const g = C.Cartographic.fromCartesian(p);
+  const dist = C.Cartesian3.distance(viewer.camera.positionWC, p);
+  const z = Math.max(1, Math.min(20, Math.round(Math.log2(50000000 / (dist * Math.sin(-INCL))))));
+  return `#v${z}_${C.Math.toDegrees(g.latitude).toFixed(5)}_${C.Math.toDegrees(g.longitude).toFixed(5)}`;
+}
+viewer.camera.moveEnd.addEventListener(() => { const h = centro(); if (h) { history.replaceState(null, '', h); $('#a2d').href = './' + h; } });
+
+// ---------- Google Photorealistic 3D Tiles (clave guardada solo en este navegador) ----------
+let google = null;
+async function cargarGoogle() {
+  const k = localStorage.getItem('ac_gkey');
+  pintarClave();
+  if (!k) return;
+  try {
+    C.GoogleMaps.defaultApiKey = k;
+    google = await C.createGooglePhotorealistic3DTileset();
+    google.show = leer('ac3d_google', true);
+    scene.primitives.add(google);
+    scene.globe.show = !google.show;
+    google.tileFailed.addEventListener(e => { console.warn('Google 3D:', e.message); $('#estadoG').textContent = 'Google rechaza alguna tesela: revisa que la clave tenga activada la Map Tiles API y permita este sitio.'; });
+    pintarClave();
+  } catch (e) {
+    console.warn(e);
+    google = null;
+    $('#estadoG').textContent = 'No se pudo cargar el 3D de Google con esta clave (' + (e.message || e) + ').';
+  }
+}
+function pintarClave() {
+  const k = localStorage.getItem('ac_gkey');
+  $('#clave').innerHTML = k ? `
+    <div class="capa"><input type="checkbox" id="c_google" ${google?.show !== false ? 'checked' : ''}><label for="c_google">Edificios fotorrealistas (Google)</label>
+      <small>Fachadas y cubiertas en 3D de Google · clave guardada en este navegador</small></div>
+    <div class="row2"><button class="btn" id="borrarClave">Borrar clave</button><a class="btn" href="https://console.cloud.google.com/google/maps-apis/quotas" target="_blank" rel="noopener">Ver consumo</a></div>
+    <div class="nota" id="estadoG" style="margin-top:6px"></div>`
+  : `<p class="nota">El 3D fotorrealista de Google necesita tu clave de la Map Tiles API. Se guarda solo en este navegador, nunca en el repositorio.</p>
+    <input type="password" id="gk" placeholder="Pega aquí tu clave (AIza…)" autocomplete="off" aria-label="Clave de Google Maps">
+    <button class="btn acc" id="guardarClave" style="margin-top:8px">Guardar y cargar el 3D</button>
+    <div class="nota" id="estadoG" style="margin-top:6px">Sin clave se ve la ortofoto PNOA plana.</div>`;
+  const gc = $('#guardarClave');
+  if (gc) gc.onclick = () => { const v = $('#gk').value.trim(); if (!/^AIza[\w-]{30,}$/.test(v)) { $('#estadoG').textContent = 'Eso no parece una clave de Google (empiezan por «AIza»).'; return; } localStorage.setItem('ac_gkey', v); cargarGoogle(); };
+  const bc = $('#borrarClave');
+  if (bc) bc.onclick = () => { localStorage.removeItem('ac_gkey'); if (google) { scene.primitives.remove(google); google = null; } scene.globe.show = true; pintarClave(); };
+  const cg = $('#c_google');
+  if (cg) cg.onchange = () => { if (google) { google.show = cg.checked; scene.globe.show = !cg.checked; guardar('ac3d_google', cg.checked); } };
+}
+
+// ---------- Secciones censales coloreadas por indicador ----------
+let indicador = leer('ac_ind_renta', 'rnp'); if (!IND[indicador]) indicador = 'rnp';
+let cortes = [], secc = null, opSecc = leer('ac3d_op', 0.5);
+$('#op_secc').value = opSecc;
+$('#ind').innerHTML = [...new Set(Object.values(IND).map(x => x.g))].map(g => `<optgroup label="${esc(g)}">${Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<option value="${k}" ${k === indicador ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('');
+const colorDe = v => { if (v == null) return '#c3c9cf'; let i = 0; while (i < cortes.length && v > cortes[i]) i++; return RAMPA_RENTA[i]; };
+function calcCortes(fs) {
+  const vs = fs.map(f => f.properties[indicador]).filter(v => v != null).sort((a, b) => a - b);
+  cortes = vs.length ? [1, 2, 3, 4, 5, 6].map(k => vs[Math.floor(k * vs.length / 7)]) : [];
+  if (vs.length && (new Set(cortes).size < 6 || cortes[5] >= vs[vs.length - 1])) { const lo = vs[0], hi = vs[vs.length - 1]; cortes = [1, 2, 3, 4, 5, 6].map(k => +(lo + k * (hi - lo) / 7).toFixed(1)); }
+  const u = IND[indicador].u, lim = [null, ...cortes, null];
+  $('#ley').innerHTML = RAMPA_RENTA.map((col, i) => `<span><i style="background:${col}"></i>${i === 0 ? 'hasta ' + fmt(lim[1], u) : i === 6 ? 'más de ' + fmt(lim[6], u) : fmt(lim[i], u) + ' – ' + fmt(lim[i + 1], u)}</span>`).join('');
+}
+function pintarSecc() {
+  if (!secc) return;
+  calcCortes(secc.feats);
+  for (const e of secc.ds.entities.values) {
+    if (!e.polygon) continue;
+    e.polygon.material = C.Color.fromCssColorString(colorDe(e._p[indicador])).withAlpha(opSecc);
+  }
+}
+async function cargarSecc() {
+  if (secc) return secc;
+  const [g, ...extra] = await Promise.all(['data/secciones.geojson', 'data/cobertura.json', 'data/proximidad.json', 'data/actividad.json']
+    .map(u => fetch(u).then(r => r.ok ? r.json() : {}).catch(() => ({}))));
+  g.features.forEach(f => extra.forEach(x => Object.assign(f.properties, x[f.properties.cusec] || {})));
+  const ds = await C.GeoJsonDataSource.load(g, { clampToGround: true });
+  // GeoJsonDataSource crea una entidad por polígono (varias en los multipolígonos): cada una lleva las propiedades de su sección
+  ds.entities.values.forEach(e => { e._tipo = 'secc'; e._p = e.properties ? e.properties.getValue(C.JulianDate.now()) : {};
+    if (e.polygon) e.polygon.classificationType = C.ClassificationType.BOTH; });
+  viewer.dataSources.add(ds);
+  secc = { ds, feats: g.features };
+  return secc;
+}
+async function verSecc(on) {
+  guardar('ac3d_secc', on);
+  if (on) { await cargarSecc(); pintarSecc(); }
+  if (secc) secc.ds.show = on;
+}
+$('#c_secc').checked = leer('ac3d_secc', true);
+$('#c_secc').onchange = e => verSecc(e.target.checked);
+$('#ind').onchange = e => { indicador = e.target.value; guardar('ac_ind_renta', indicador); pintarSecc(); };
+$('#op_secc').oninput = e => { opSecc = +e.target.value; guardar('ac3d_op', opSecc); pintarSecc(); };
+
+// ---------- Puntos: equipamientos y transporte ----------
+const grupos = {};
+async function verPuntos(id, urls, estilo, on) {
+  guardar('ac3d_' + id, on);
+  if (on && !grupos[id]) {
+    const ds = new C.CustomDataSource(id);
+    for (const u of urls) {
+      const g = await fetch(u).then(r => r.ok ? r.json() : { features: [] }).catch(() => ({ features: [] }));
+      for (const f of g.features) {
+        const [lng, lat] = f.geometry.coordinates, s = estilo(f.properties, u);
+        ds.entities.add({ position: C.Cartesian3.fromDegrees(lng, lat), _p: f.properties,
+          point: { pixelSize: s.tam, color: C.Color.fromCssColorString(s.color), outlineColor: C.Color.WHITE, outlineWidth: 1.5,
+            heightReference: C.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+      }
+    }
+    ds.entities.values.forEach(e => { e._tipo = id; });
+    viewer.dataSources.add(ds);
+    grupos[id] = ds;
+  }
+  if (grupos[id]) grupos[id].show = on;
+}
+const estEquip = p => ({ tam: 10, color: (EQUIP[p.cat] || {}).color || '#777' });
+const estTrans = (p, u) => u.includes('tren') ? { tam: 14, color: '#7b1e1e' } : { tam: 7, color: p.urbano ? '#d62728' : '#666' };
+const URL_EQ = ['data/equipamientos.geojson'], URL_TR = ['data/paradas.geojson', 'data/tren.geojson'];
+$('#c_equip').checked = leer('ac3d_equip', false);
+$('#c_trans').checked = leer('ac3d_trans', false);
+$('#c_equip').onchange = e => verPuntos('equip', URL_EQ, estEquip, e.target.checked);
+$('#c_trans').onchange = e => verPuntos('trans', URL_TR, estTrans, e.target.checked);
+
+// ---------- Ficha al pinchar ----------
+const fichaSecc = p => {
+  const grupos = [...new Set(Object.values(IND).map(x => x.g))];
+  return `<b>${esc(p.mun)}</b> · distrito ${esc(p.dist)}, sección ${esc(p.sec)}`
+    + `<dl>${grupos.map(g => `<dt class="g">${esc(g)}</dt>` + Object.entries(IND).filter(([, x]) => x.g === g).map(([k, x]) => `<dt>${esc(x.n)}</dt><dd>${fmt(p[k], x.u)}</dd>`).join('')).join('')}</dl>`;
+};
+new C.ScreenSpaceEventHandler(scene.canvas).setInputAction(ev => {
+  const pk = scene.pick(ev.position), e = pk && pk.id;
+  if (!e || !e._p) { $('#ficha').innerHTML = ''; return; }
+  const p = e._p;
+  $('#ficha').innerHTML = e._tipo === 'secc' ? fichaSecc(p)
+    : e._tipo === 'equip' ? `<b>${esc(p.nombre || p.tipo)}</b><div>${esc(p.tipo)}</div>${p.operador ? `<small>Gestiona: ${esc(p.operador)}</small>` : ''}`
+    : `<b>${esc(p.nombre || 'Parada')}</b><div>${p.tipo ? esc(p.tipo) + ' de tren' : p.urbano ? 'Bus urbano' : 'Bus interurbano'}</div>${p.lineas ? `<div>Líneas: <b>${esc(p.lineas)}</b></div>` : ''}`;
+  if (matchMedia('(max-width:760px)').matches) $('#panel').classList.remove('plegado');
+}, C.ScreenSpaceEventType.LEFT_CLICK);
+
+$('#toggle').onclick = () => { const p = $('#panel'); p.classList.toggle('plegado'); $('#toggle').setAttribute('aria-expanded', !p.classList.contains('plegado')); };
+
+cargarGoogle();
+verSecc($('#c_secc').checked);
+verPuntos('equip', URL_EQ, estEquip, $('#c_equip').checked);
+verPuntos('trans', URL_TR, estTrans, $('#c_trans').checked);
+}
+</script>
+</body>
+</html>

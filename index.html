@@ -85,6 +85,7 @@ select,.btn{width:100%;font:500 14px Inter,sans-serif;padding:9px 10px;border-ra
     <button id="toggle" aria-expanded="true">Capas</button>
   </header>
   <div id="scroll">
+    <a class="btn" id="a3d" href="3d.html" style="margin-top:14px;display:block;text-align:center;text-decoration:none;background:var(--sea);color:var(--bg)">Ver en 3D</a>
     <h2>Ir a un concello</h2>
     <div class="chips" id="concellos"></div>
 
@@ -474,7 +475,7 @@ function pie() {
 }
 map.on('mousemove', e => $('#coords').textContent = `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);
 const leerHash = () => { const m = location.hash.match(/^#v(\d+)_(-?[\d.]+)_(-?[\d.]+)$/); if (m) map.setView([+m[2], +m[3]], +m[1]); };
-map.on('moveend', () => { const c = map.getCenter(); history.replaceState(null, '', `#v${map.getZoom()}_${c.lat.toFixed(5)}_${c.lng.toFixed(5)}`); });
+map.on('moveend', () => { const c = map.getCenter(), h = `#v${map.getZoom()}_${c.lat.toFixed(5)}_${c.lng.toFixed(5)}`; history.replaceState(null, '', h); $('#a3d').href = '3d.html' + h; });
 addEventListener('hashchange', leerHash);
 
 $('#toggle').onclick = () => { const p = $('#panel'); p.classList.toggle('plegado'); $('#toggle').setAttribute('aria-expanded', !p.classList.contains('plegado')); setTimeout(() => map.invalidateSize(), 50); };
